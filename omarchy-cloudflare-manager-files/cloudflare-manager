@@ -1,0 +1,416 @@
+#!/usr/bin/env python3
+
+import fcntl
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+HELPER = "/usr/local/libexec/cloudflare-manager-privileged"
+LOCK_FILE = f"/run/user/{os.getuid()}/cloudflare-manager.lock"
+
+WAIT_SECONDS = 35
+POLL_SECONDS = 1
+
+
+class ManagerError(Exception):
+    pass
+
+
+def run(command, timeout=12):
+    try:
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+        return result.returncode, result.stdout.strip(), result.stderr.strip()
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        return 1, "", str(exc)
+
+
+def get_personal_status():
+    if not shutil.which("wg"):
+        return {
+            "connected": False,
+            "known": False,
+            "available": False,
+            "detail": "wg not found",
+        }
+
+    code, output, error = run(["/usr/bin/wg", "show", "interfaces"])
+
+    if code != 0:
+        return {
+            "connected": False,
+            "known": False,
+            "available": True,
+            "detail": error or "Unable to inspect WireGuard interfaces",
+        }
+
+    interfaces = output.split()
+    connected = "wgcf-personal" in interfaces
+
+    return {
+        "connected": connected,
+        "known": True,
+        "available": True,
+        "detail": (
+            "Interface active"
+            if connected
+            else "Interface not active"
+        ),
+    }
+
+
+def get_fireflies_status():
+    if not shutil.which("warp-cli"):
+        return {
+            "connected": False,
+            "known": False,
+            "available": False,
+            "detail": "warp-cli not found",
+        }
+
+    code, output, error = run(["/usr/bin/warp-cli", "status"])
+
+    if code != 0:
+        # warp-svc is disabled at boot on purpose. With the daemon stopped no
+        # Fireflies tunnel can exist, so that is a known "disconnected", not an
+        # unknown. Any other failure stays unknown so we never switch blindly.
+        if get_service_status() in ("inactive", "failed"):
+            return {
+                "connected": False,
+                "known": True,
+                "available": True,
+                "detail": "WARP service is not running",
+            }
+        return {
+            "connected": False,
+            "known": False,
+            "available": True,
+            "detail": error or "Unable to query WARP",
+        }
+
+    normalized = output.lower()
+    connected = "status update: connected" in normalized
+    disconnected = "status update: disconnected" in normalized
+
+    return {
+        "connected": connected,
+        "known": connected or disconnected,
+        "available": True,
+        "detail": output,
+    }
+
+
+def get_service_status():
+    code, output, error = run(
+        ["/usr/bin/systemctl", "is-active", "warp-svc.service"]
+    )
+    return output if output else (error or "unknown")
+
+
+def get_state():
+    personal = get_personal_status()
+    fireflies = get_fireflies_status()
+
+    active = []
+    if personal["connected"]:
+        active.append("personal")
+    if fireflies["connected"]:
+        active.append("fireflies")
+
+    if len(active) > 1:
+        state = "conflict"
+    elif active:
+        state = active[0]
+    elif not personal["known"] or not fireflies["known"]:
+        state = "unknown"
+    else:
+        state = "disconnected"
+
+    return {
+        "state": state,
+        "conflict": len(active) > 1,
+        "personal": personal,
+        "fireflies": fireflies,
+        "warp_service": get_service_status(),
+    }
+
+
+def require_known_state():
+    state = get_state()
+
+    if not state["personal"]["known"]:
+        raise ManagerError("Cannot reliably determine Personal WARP state.")
+
+    if not state["fireflies"]["known"]:
+        raise ManagerError("Cannot reliably determine Fireflies WARP state.")
+
+    return state
+
+
+def wait_for_state(connection, expected):
+    deadline = time.monotonic() + WAIT_SECONDS
+
+    while time.monotonic() < deadline:
+        state = get_state()
+        item = state[connection]
+
+        if item["known"] and item["connected"] == expected:
+            return True
+
+        time.sleep(POLL_SECONDS)
+
+    return False
+
+
+def execute_checked(command, description, timeout=20):
+    code, output, error = run(command, timeout)
+
+    if code != 0:
+        raise ManagerError(
+            f"{description} failed: {error or output or 'Unknown error'}"
+        )
+
+    return output
+
+
+def personal_down():
+    state = require_known_state()
+
+    if not state["personal"]["connected"]:
+        return
+
+    execute_checked(
+        ["pkexec", HELPER, "down"],
+        "Disconnecting Personal WARP",
+    )
+
+    if not wait_for_state("personal", False):
+        raise ManagerError("Personal WARP did not disconnect in time.")
+
+
+def personal_up():
+    state = require_known_state()
+
+    if state["fireflies"]["connected"]:
+        raise ManagerError(
+            "Fireflies is still connected; refusing to start Personal WARP."
+        )
+
+    if state["personal"]["connected"]:
+        return
+
+    execute_checked(
+        ["pkexec", HELPER, "up"],
+        "Starting Personal WARP",
+        timeout=45,
+    )
+
+    if not wait_for_state("personal", True):
+        raise ManagerError("Personal WARP did not become active in time.")
+
+
+def fireflies_down():
+    state = require_known_state()
+
+    if not state["fireflies"]["connected"]:
+        return
+
+    execute_checked(
+        ["/usr/bin/warp-cli", "disconnect"],
+        "Disconnecting Fireflies WARP",
+    )
+
+    if not wait_for_state("fireflies", False):
+        raise ManagerError("Fireflies WARP did not disconnect in time.")
+
+
+def ensure_warp_service():
+    """Start warp-svc on demand through the helper, then wait for its socket."""
+    if get_service_status() == "active" and run(["/usr/bin/warp-cli", "status"])[0] == 0:
+        return
+
+    if get_service_status() != "active":
+        execute_checked(
+            ["pkexec", HELPER, "warp-start"],
+            "Starting WARP service",
+            timeout=60,
+        )
+
+    deadline = time.monotonic() + WAIT_SECONDS
+    while time.monotonic() < deadline:
+        if run(["/usr/bin/warp-cli", "status"])[0] == 0:
+            return
+        time.sleep(POLL_SECONDS)
+
+    raise ManagerError("WARP service started but did not become ready in time.")
+
+
+def fireflies_up():
+    state = require_known_state()
+
+    if state["personal"]["connected"]:
+        raise ManagerError(
+            "Personal WARP is still connected; refusing to start Fireflies."
+        )
+
+    if state["fireflies"]["connected"]:
+        return
+
+    ensure_warp_service()
+
+    execute_checked(
+        ["/usr/bin/warp-cli", "connect"],
+        "Connecting Fireflies WARP",
+    )
+
+    if not wait_for_state("fireflies", True):
+        raise ManagerError("Fireflies WARP did not connect in time.")
+
+
+def rollback():
+    errors = []
+
+    try:
+        fireflies_down()
+    except Exception as exc:
+        errors.append(str(exc))
+
+    try:
+        personal_down()
+    except Exception as exc:
+        errors.append(str(exc))
+
+    return errors
+
+
+def perform_action(action):
+    with open(LOCK_FILE, "a", encoding="utf-8") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+
+        # Validate the request and initial state before any transition.
+        if action not in {"personal", "fireflies", "disconnect"}:
+            raise ManagerError("Unsupported action.")
+
+        initial_state = require_known_state()
+
+        transition_started = (
+            (action == "personal" and (
+                initial_state["fireflies"]["connected"]
+                or not initial_state["personal"]["connected"]
+            ))
+            or
+            (action == "fireflies" and (
+                initial_state["personal"]["connected"]
+                or not initial_state["fireflies"]["connected"]
+            ))
+            or
+            (action == "disconnect" and (
+                initial_state["personal"]["connected"]
+                or initial_state["fireflies"]["connected"]
+            ))
+        )
+
+        try:
+            if action == "personal":
+                fireflies_down()
+                personal_up()
+
+            elif action == "fireflies":
+                personal_down()
+                fireflies_up()
+
+            elif action == "disconnect":
+                fireflies_down()
+                personal_down()
+
+            final_state = require_known_state()
+
+            if final_state["conflict"]:
+                raise ManagerError("Both tunnels appear active after switching.")
+
+            return final_state
+
+        except Exception as exc:
+            message = str(exc)
+
+            if transition_started:
+                rollback_errors = rollback()
+                if rollback_errors:
+                    message += "\nRollback warnings: " + "; ".join(rollback_errors)
+                else:
+                    message += "\nRollback attempted; target state is disconnected."
+
+            raise ManagerError(message) from exc
+
+
+def print_state(state, as_json=False):
+    if as_json:
+        print(json.dumps(state, indent=2))
+        return
+
+    print("Cloudflare Connection Manager")
+    print("=============================")
+    print(f"Active connection : {state['state'].upper()}")
+    print(
+        "Personal WARP     : "
+        + ("CONNECTED" if state["personal"]["connected"] else "DISCONNECTED")
+    )
+    print(
+        "Fireflies WARP    : "
+        + ("CONNECTED" if state["fireflies"]["connected"] else "DISCONNECTED")
+    )
+    print(f"WARP service      : {state['warp_service']}")
+
+    if state["conflict"]:
+        print("\nWARNING: Both tunnels appear active.")
+
+    if state["state"] == "unknown":
+        print("\nWARNING: One or more connection states could not be verified.")
+
+
+def main():
+    args = sys.argv[1:]
+    as_json = "--json" in args
+    args = [arg for arg in args if arg != "--json"]
+
+    if not args or args == ["status"]:
+        print_state(get_state(), as_json)
+        return 0
+
+    if args == ["connect", "personal"]:
+        action = "personal"
+    elif args == ["connect", "fireflies"]:
+        action = "fireflies"
+    elif args == ["disconnect"]:
+        action = "disconnect"
+    else:
+        print(
+            "Usage:\n"
+            "  cloudflare-manager status [--json]\n"
+            "  cloudflare-manager connect personal\n"
+            "  cloudflare-manager connect fireflies\n"
+            "  cloudflare-manager disconnect",
+            file=sys.stderr,
+        )
+        return 2
+
+    try:
+        state = perform_action(action)
+        print_state(state, as_json)
+        return 0
+    except ManagerError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        print_state(get_state(), as_json)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

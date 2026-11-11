@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "local.cloudflare-manager",
+  "name": "Cloudflare Manager",
+  "version": "1.1.0",
+  "author": "Local",
+  "license": "MIT",
+  "description": "Switch between Personal and Fireflies Cloudflare WARP connections.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Cloudflare",
+    "description": "Shows your active Cloudflare connection. Click for a dropdown to switch Personal, Fireflies or Off.",
+    "category": "System",
+    "aliases": [
+      "cloudflare",
+      "warp",
+      "vpn",
+      "fireflies"
+    ],
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

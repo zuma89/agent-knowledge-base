@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "local.power-menu",
+  "name": "Power Menu",
+  "version": "1.0.0",
+  "author": "Local",
+  "license": "MIT",
+  "description": "Power button that opens the Omarchy System menu (lock, suspend, restart, shutdown, log out).",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Power Menu",
+    "description": "Opens the Omarchy System menu: lock, suspend, restart, shutdown, log out.",
+    "category": "System",
+    "aliases": [
+      "power",
+      "shutdown",
+      "restart",
+      "logout"
+    ],
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

@@ -1,0 +1,72 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+HELPER="/usr/local/libexec/cloudflare-manager-privileged"
+PROFILE="/etc/wireguard/wgcf-personal.conf"
+
+if [[ "$EUID" -ne 0 ]]; then
+    echo "This helper must run through pkexec." >&2
+    exit 1
+fi
+
+if [[ -z "${PKEXEC_UID:-}" || ! "$PKEXEC_UID" =~ ^[0-9]+$ || "$PKEXEC_UID" -eq 0 ]]; then
+    echo "Expected a non-root Polkit caller." >&2
+    exit 1
+fi
+
+case "${1:-}" in
+    check)
+        [[ -x "$HELPER" ]] || exit 1
+        [[ -f "$PROFILE" ]] || {
+            echo "WireGuard profile is missing." >&2
+            exit 1
+        }
+        [[ "$(stat -c '%u:%a' "$PROFILE")" == "0:600" ]] || {
+            echo "WireGuard profile must be root-owned with mode 600." >&2
+            exit 1
+        }
+        echo "Helper ready; root privileges verified; profile permissions secure."
+        ;;
+
+    up|down)
+        [[ -f "$PROFILE" ]] || {
+            echo "WireGuard profile is missing." >&2
+            exit 1
+        }
+        [[ "$(stat -c '%u:%a' "$PROFILE")" == "0:600" ]] || {
+            echo "WireGuard profile must be root-owned with mode 600." >&2
+            exit 1
+        }
+
+        if [[ "$1" == "up" ]]; then
+            # warp-svc is disabled at boot. With the daemon stopped there is no
+            # Fireflies tunnel, so Personal may start. If the daemon runs, it must
+            # report Disconnected first.
+            if [[ "$(/usr/bin/systemctl is-active warp-svc.service || true)" == "active" ]]; then
+                if ! WARP_STATUS="$(/usr/bin/runuser -u "$PKEXEC_UID" -- /usr/bin/warp-cli status 2>&1)"; then
+                    echo "Cannot verify Cloudflare WARP state; refusing to start Personal WARP." >&2
+                    exit 1
+                fi
+
+                if ! grep -Fxq "Status update: Disconnected" <<<"$WARP_STATUS"; then
+                    echo "Fireflies WARP is not confirmed disconnected; refusing to start Personal WARP." >&2
+                    printf '%s\n' "$WARP_STATUS" >&2
+                    exit 1
+                fi
+            fi
+        fi
+
+        exec /usr/bin/wg-quick "$1" wgcf-personal
+        ;;
+
+    warp-start)
+        # Fixed command, no arguments: lets the manager start the daemon that
+        # is deliberately not enabled at boot.
+        exec /usr/bin/systemctl start warp-svc.service
+        ;;
+
+    *)
+        echo "Usage: $HELPER {check|up|down|warp-start}" >&2
+        exit 2
+        ;;
+esac

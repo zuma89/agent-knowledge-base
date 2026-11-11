@@ -1,0 +1,7 @@
+In ~/.config/omarchy/shell.json, bar.layout.right must read, in this order
+(cloud before power, power-menu last):
+
+  { "id": "omarchy.tray" }, { "id": "omarchy.keyboard-layout" }, { "id": "omarchy.agents" },
+  { "id": "omarchy.bluetooth" }, { "id": "omarchy.network" }, { "id": "omarchy.audio" },
+  { "id": "omarchy.monitor" }, { "id": "local.cloudflare-manager" },
+  { "id": "omarchy.power" }, { "id": "local.power-menu" }

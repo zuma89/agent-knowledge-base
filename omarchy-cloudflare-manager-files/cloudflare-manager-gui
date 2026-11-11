@@ -1,0 +1,431 @@
+#!/usr/bin/env python3
+
+import json
+import subprocess
+import threading
+import tomllib
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+
+from gi.repository import Adw, Gdk, Gtk, GLib, Pango
+
+MANAGER = str(Path.home() / ".local/bin/cloudflare-manager")
+THEME_COLORS = Path.home() / ".local/state/omarchy/current/theme/colors.toml"
+FONT_FAMILY = "JetBrainsMono Nerd Font"
+
+# Fallbacks match Omarchy's default theme when the theme file is unreadable.
+DEFAULT_COLORS = {
+    "accent": "#FFD60A",
+    "background": "#1a1b26",
+    "lighter_background": "#24283b",
+    "foreground": "#a9b1d6",
+    "bright_foreground": "#c0caf5",
+    "muted": "#414868",
+    "selection": "#292e42",
+    "red": "#f7768e",
+}
+
+
+def load_colors():
+    colors = dict(DEFAULT_COLORS)
+    try:
+        with open(THEME_COLORS, "rb") as handle:
+            colors.update({k: v for k, v in tomllib.load(handle).items() if isinstance(v, str)})
+    except (OSError, tomllib.TOMLDecodeError):
+        pass
+    return colors
+
+
+def hypr_rounding():
+    """Hyprland's window rounding, so corners match every other window."""
+    try:
+        out = subprocess.run(
+            ["hyprctl", "getoption", "decoration:rounding", "-j"],
+            capture_output=True, text=True, timeout=2, check=False,
+        ).stdout
+        return max(0, int(json.loads(out).get("int", 0)))
+    except Exception:
+        return 0
+
+
+def build_css(c, radius):
+    small = min(4, radius)
+    return f"""
+@define-color window_bg_color {c['background']};
+@define-color window_fg_color {c['foreground']};
+@define-color view_bg_color {c['background']};
+@define-color view_fg_color {c['foreground']};
+@define-color accent_bg_color {c['accent']};
+@define-color accent_color {c['accent']};
+@define-color headerbar_bg_color {c['background']};
+
+window.omarchy, window.omarchy * {{ font-family: "{FONT_FAMILY}", monospace; }}
+window.omarchy {{ background: {c['background']}; color: {c['foreground']}; }}
+window.omarchy .heading-title {{ color: {c['bright_foreground']}; font-weight: bold; font-size: 1.5em; }}
+window.omarchy .state-title {{ color: {c['accent']}; font-weight: bold; font-size: 1.15em; }}
+window.omarchy .state-title.off {{ color: {c['foreground']}; }}
+window.omarchy .dim {{ color: {c['foreground']}; opacity: 0.6; }}
+window.omarchy .section {{ color: {c['foreground']}; opacity: 0.6; font-size: 0.85em; }}
+window.omarchy separator {{ background: {c['muted']}; min-height: 1px; }}
+
+window.omarchy button.option {{
+  background: transparent; color: {c['foreground']};
+  border: 1px solid {c['muted']}; border-radius: {small}px;
+  box-shadow: none; text-shadow: none; padding: 10px 14px; min-height: 0;
+}}
+window.omarchy button.option:hover {{ background: {c['selection']}; border-color: {c['accent']}; }}
+window.omarchy button.option:focus-visible {{ outline: 1px solid {c['accent']}; outline-offset: 0; }}
+window.omarchy button.option.active {{
+  background: {c['selection']}; color: {c['bright_foreground']}; border-color: {c['accent']};
+}}
+window.omarchy button.option.off:hover {{ border-color: {c['red']}; }}
+window.omarchy button.option:disabled {{ opacity: 0.5; }}
+window.omarchy .card {{
+  border: 2px solid {c['accent']}; border-radius: {radius}px; background: {c['background']};
+}}
+"""
+
+
+class CloudflareManager(Adw.Application):
+    def __init__(self):
+        super().__init__(
+            application_id="com.omarchy.CloudflareManager"
+        )
+
+    def do_activate(self):
+        self.window = Adw.ApplicationWindow(
+            application=self,
+            title="Cloudflare Connection Manager",
+            default_width=420,
+            default_height=500,
+        )
+        # Tiling WMs hand out any size; the content scrolls instead of clipping.
+        self.window.set_size_request(240, 160)
+
+        self.busy = False
+        self.refreshing = False
+        self.window.add_css_class("omarchy")
+        self.css = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_display(
+            Gdk.Display.get_default(), self.css, Gtk.STYLE_PROVIDER_PRIORITY_USER
+        )
+        self.theme_key = None
+        self.apply_theme()
+        self.build_ui()
+        self.window.present()
+        self.refresh()
+
+        # A second activation (e.g. clicking the bar icon again) only raises
+        # the existing window; it must not stack another poll timer.
+        if not getattr(self, "poll_id", None):
+            self.poll_id = GLib.timeout_add_seconds(3, self.periodic_refresh)
+
+    @staticmethod
+    def wrapping(label):
+        label.set_wrap(True)
+        label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        label.set_xalign(0)
+        label.set_hexpand(True)
+        return label
+
+    @staticmethod
+    def set_option_content(button, glyph, text):
+        box = Gtk.Box(spacing=12)
+        icon = Gtk.Label(label=glyph)
+        icon.set_width_chars(2)
+        label = Gtk.Label(label=text)
+        label.set_wrap(True)
+        label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        label.set_xalign(0)
+        label.set_hexpand(True)
+        box.append(icon)
+        box.append(label)
+        button.set_child(box)
+
+    def build_ui(self):
+        root = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=18,
+        )
+        self.root = root
+        root.set_margin_top(24)
+        root.set_margin_bottom(24)
+        root.set_margin_start(24)
+        root.set_margin_end(24)
+
+        heading = Gtk.Label(label="Cloudflare")
+        heading.add_css_class("heading-title")
+        heading.set_halign(Gtk.Align.START)
+        root.append(self.wrapping(heading))
+
+        self.state_label = Gtk.Label(label="Checking connection…")
+        self.state_label.add_css_class("state-title")
+        self.state_label.set_halign(Gtk.Align.START)
+        root.append(self.wrapping(self.state_label))
+
+        self.detail_label = Gtk.Label(label="Reading tunnel status")
+        self.detail_label.set_halign(Gtk.Align.START)
+        self.detail_label.add_css_class("dim")
+        root.append(self.wrapping(self.detail_label))
+
+        separator = Gtk.Separator()
+        root.append(separator)
+
+        description = Gtk.Label(label="CONNECTION")
+        description.set_halign(Gtk.Align.START)
+        description.add_css_class("section")
+        root.append(self.wrapping(description))
+
+        self.personal_button = Gtk.Button(label="Personal WARP")
+        self.personal_button.set_size_request(-1, 44)
+        self.personal_button.connect(
+            "clicked", lambda _: self.run_action("connect", "personal")
+        )
+        root.append(self.personal_button)
+
+        self.fireflies_button = Gtk.Button(label="Fireflies WARP")
+        self.fireflies_button.set_size_request(-1, 44)
+        self.fireflies_button.connect(
+            "clicked", lambda _: self.run_action("connect", "fireflies")
+        )
+        root.append(self.fireflies_button)
+
+        self.off_button = Gtk.Button(label="Off — disconnect both")
+        self.off_button.add_css_class("off")
+        self.off_button.set_size_request(-1, 44)
+        self.off_button.connect(
+            "clicked", lambda _: self.run_action("disconnect")
+        )
+        root.append(self.off_button)
+
+        root.append(Gtk.Separator())
+
+        self.service_label = Gtk.Label(label="WARP service: checking")
+        self.service_label.set_halign(Gtk.Align.START)
+        self.service_label.add_css_class("dim")
+        root.append(self.wrapping(self.service_label))
+
+        self.message_label = Gtk.Label(label="Ready")
+        self.message_label.set_halign(Gtk.Align.START)
+        root.append(self.wrapping(self.message_label))
+
+        self.buttons = (
+            self.personal_button,
+            self.fireflies_button,
+            self.off_button,
+        )
+        glyphs = {
+            self.personal_button: ("\uf007", "Personal WARP"),
+            self.fireflies_button: ("\uf1ad", "Fireflies WARP"),
+            self.off_button: ("\uf011", "Off — disconnect both"),
+        }
+        for button in self.buttons:
+            button.add_css_class("option")
+            self.set_option_content(button, *glyphs[button])
+
+        clamp = Adw.Clamp(maximum_size=480, tightening_threshold=360)
+        clamp.set_child(root)
+
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroller.set_propagate_natural_height(False)
+        scroller.set_child(clamp)
+
+        self.window.set_content(scroller)
+        self.add_breakpoints()
+
+    def add_breakpoints(self):
+        """Tighten spacing when the window is short or narrow."""
+        def compact(condition, margin, spacing, button_height):
+            bp = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(condition))
+            for side in ("top", "bottom", "start", "end"):
+                bp.add_setter(self.root, "margin-" + side, margin)
+            bp.add_setter(self.root, "spacing", spacing)
+            for button in self.buttons:
+                bp.add_setter(button, "height-request", button_height)
+            self.window.add_breakpoint(bp)
+
+        compact("max-width: 360sp", 12, 10, 44)
+        compact("max-height: 560sp", 12, 10, 44)
+        compact("max-height: 380sp", 8, 6, 36)
+
+    def set_busy(self, busy):
+        self.busy = busy
+        for button in (
+            self.personal_button,
+            self.fireflies_button,
+            self.off_button,
+        ):
+            button.set_sensitive(not busy)
+
+    def apply_theme(self):
+        """Re-skin from the live Omarchy theme; cheap no-op when unchanged."""
+        try:
+            key = (THEME_COLORS.resolve(), THEME_COLORS.stat().st_mtime_ns)
+        except OSError:
+            key = None
+        if key is not None and key == self.theme_key:
+            return
+        self.theme_key = key
+        self.css.load_from_string(build_css(load_colors(), hypr_rounding()))
+
+    def periodic_refresh(self):
+        self.apply_theme()
+        self.refresh()
+        return GLib.SOURCE_CONTINUE
+
+    def refresh(self):
+        """Silent background poll: no busy state, no message, no flicker."""
+        if self.busy or self.refreshing:
+            return
+
+        self.refreshing = True
+
+        def worker():
+            data = None
+            try:
+                status = subprocess.run(
+                    [MANAGER, "status", "--json"],
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                    check=False,
+                )
+                if status.returncode == 0:
+                    data = json.loads(status.stdout)
+            except Exception:
+                data = None
+            GLib.idle_add(self.finish_refresh, data)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def finish_refresh(self, data):
+        self.refreshing = False
+        # An action started meanwhile owns the UI; its own result wins.
+        if data is not None and not self.busy:
+            self.update_state(data)
+        return GLib.SOURCE_REMOVE
+
+    def run_action(self, *args):
+        if self.busy:
+            return
+
+        label = " ".join(args).upper()
+        if args == ("disconnect",):
+            label = "TURNING BOTH TUNNELS OFF"
+
+        self.set_busy(True)
+        self.set_text(self.message_label, label + "…")
+
+        def worker():
+            try:
+                result = subprocess.run(
+                    [MANAGER, *args],
+                    capture_output=True,
+                    text=True,
+                    timeout=75,
+                    check=False,
+                )
+                status = subprocess.run(
+                    [MANAGER, "status", "--json"],
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                    check=False,
+                )
+                data = json.loads(status.stdout) if status.returncode == 0 else None
+                GLib.idle_add(
+                    self.finish_action,
+                    result.returncode,
+                    result.stdout,
+                    result.stderr,
+                    data,
+                )
+            except Exception as exc:
+                GLib.idle_add(self.finish_action, 1, "", str(exc), None)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def finish_action(self, code, output, error, data):
+        self.set_busy(False)
+
+        if data is not None:
+            self.update_state(data)
+
+        if code == 0:
+            self.set_text(self.message_label, "Connection updated")
+        else:
+            message = error.strip() or output.strip() or "Unknown error"
+            self.set_text(self.message_label, "Error: " + message)
+
+        return GLib.SOURCE_REMOVE
+
+    @staticmethod
+    def set_text(label, text):
+        # Skip identical writes so unchanged labels never relayout or repaint.
+        if label.get_text() != text:
+            label.set_text(text)
+
+    def update_state(self, data):
+        state = data.get("state", "unknown")
+
+        labels = {
+            "personal": "Personal WARP",
+            "fireflies": "Fireflies WARP",
+            "disconnected": "Off",
+            "conflict": "Connection conflict",
+            "unknown": "Status unknown",
+        }
+
+        self.set_text(self.state_label, labels.get(state, state.upper()))
+        if state == "disconnected":
+            self.state_label.add_css_class("off")
+        else:
+            self.state_label.remove_css_class("off")
+
+        active = {
+            "personal": self.personal_button,
+            "fireflies": self.fireflies_button,
+            "disconnected": self.off_button,
+        }.get(state)
+        for button in self.buttons:
+            if button is active:
+                button.add_css_class("active")
+            else:
+                button.remove_css_class("active")
+
+        if state == "personal":
+            detail = "Your personal Cloudflare connection is active."
+        elif state == "fireflies":
+            detail = "Your Fireflies Zero Trust connection is active."
+        elif state == "disconnected":
+            detail = "Both tunnels are disconnected."
+        elif state == "conflict":
+            detail = "Both tunnels appear to be active. Check your connections."
+        else:
+            detail = "Unable to verify one or more connection states."
+
+        fireflies_detail = data.get("fireflies", {}).get("detail", "")
+        if "Network: healthy" in fireflies_detail:
+            detail += " Network healthy."
+
+        self.set_text(self.detail_label, detail)
+
+        service = data.get("warp_service", "unknown")
+        self.set_text(self.service_label, "WARP service: " + service)
+
+
+def main():
+    if not Path(MANAGER).is_file():
+        raise SystemExit(f"Manager not found: {MANAGER}")
+
+    app = CloudflareManager()
+    return app.run(None)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
