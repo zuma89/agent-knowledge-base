@@ -77,17 +77,22 @@ Run these in order on a fresh Omarchy install. Steps that need root say so; an a
 ### 4.1 Packages
 
 ```bash
-yay -S cloudflare-warp-bin          # official WARP client; was 2026.8.2115.0-1
-omarchy-pkg-add wireguard-tools     # usually already present
-# wgcf is already installed on this machine at /usr/bin/wgcf; install it if missing
+yay -S cloudflare-warp-bin                     # official WARP client (AUR); was 2026.8.2115.0-1
+sudo pacman -S --needed wgcf wireguard-tools   # official repo; use pacman so updates come through the system
 ```
+
+Packages were installed this way on 2026-11-29. Do not hand-copy a `wgcf` binary; `pacman -S wgcf` is the supported source.
 
 Required tools used by the controller: `wg`, `warp-cli`, `systemctl`, `pkexec`. The Polkit agent `hyprpolkitagent` must be running (it is by default on Omarchy).
 
 ### 4.2 Fireflies Zero Trust enrolment
 
 1. Start the daemon once: `sudo systemctl start warp-svc`
-2. Register the organisation. On this client version the subcommand is `warp-cli registration new` (confirm with `warp-cli registration --help`; `warp-cli registration organization` prints the current org afterwards). Enrol into the organisation `firefliesai`; the Zero Trust login opens in a browser and the user must complete it. The exact enrolment arguments were not recorded when it was first done, so read `--help` rather than guessing.
+2. Accept the terms and enrol into the organisation. The organisation is a positional argument (verified 2026-11-29, client 2026.8.2115.0):
+   ```
+   warp-cli --accept-tos registration new firefliesai
+   ```
+   Expected output: `Successfully enrolled team, but no further action required.` It prints a Zero Trust URL (`https://firefliesai.cloudflareaccess.com/warp`); open it in a browser only if prompted to log in. Verify with `warp-cli --accept-tos registration show`, which should report `Account type: Team`. Without `--accept-tos` or a TTY, every `warp-cli` command fails. See section 6.8.
 3. Verify: `warp-cli connect`, then `warp-cli status` should print `Status update: Connected`.
 4. **Do not change the managed mode, DNS or organisation settings.** They are pushed by the organisation.
 5. **Keep the daemon disabled at boot** (it is by default after install): `systemctl is-enabled warp-svc` should print `disabled`. Do not enable it unless the user asks. The manager starts it on demand.
@@ -99,7 +104,8 @@ Required tools used by the controller: `wg`, `warp-cli`, `systemctl`, `pkexec`. 
 R=~/Documents/GitHub/agent-knowledge-base/omarchy-cloudflare-manager-files
 install -D -m 755 $R/cloudflare-manager      ~/.local/bin/cloudflare-manager
 install -D -m 755 $R/cloudflare-manager-gui  ~/.local/bin/cloudflare-manager-gui
-# root step, user must run it:
+# root steps, user must run them. /usr/local/libexec does not exist on a fresh install:
+sudo mkdir -p /usr/local/libexec
 sudo install -o root -g root -m 755 $R/cloudflare-manager-privileged /usr/local/libexec/cloudflare-manager-privileged
 ```
 
@@ -113,7 +119,10 @@ The profile holds a private key, so it is never stored in this repo. Regenerate 
 mkdir -p ~/wgcf && cd ~/wgcf
 wgcf register --accept-tos
 wgcf generate                       # writes wgcf-profile.conf
+chmod 600 wgcf-account.toml         # account file holds keys too
 ```
+
+`wgcf register` creates a new personal Cloudflare WARP account. Do not run it twice on the same machine unless you intend a new account.
 
 Edit `wgcf-profile.conf` so the `[Interface]` section has these lines (the DNS lines go through `resolvectl` instead of overwriting `/etc/resolv.conf`):
 
@@ -164,6 +173,8 @@ Then add both widgets to the right section of `~/.config/omarchy/shell.json` in 
 Append the contents of `hyprland-bindings-snippet.lua` to `~/.config/hypr/bindings.lua`. Hyprland 0.56 uses a Lua config; the file uses the `o.bind(...)` helper. The key `SUPER + ALT + C` was checked as free (the other `C` binds use `SUPER`, `SUPER+SHIFT`, `SUPER+CTRL`, and `SUPER+CTRL+ALT`). Verify with `hyprctl configerrors` (empty) and `hyprctl binds -j`.
 
 ### 4.8 Verify the whole thing
+
+Prerequisite: the WARP Terms of Service must be accepted (section 6.8), or Fireflies reports `unknown` and switching fails.
 
 ```bash
 cloudflare-manager status --json      # state should be personal (after boot), conflict false
@@ -279,6 +290,32 @@ The app has a fixed application ID, so a second process just forwards to the use
 Exporting a GTK widget to PNG through `Gsk` loses light text on transparent backgrounds and looks like "missing fonts". Capture the real compositor output with `grim -g "<x>,<y> <w>x<h>"` using the window's `at` and `size` from `hyprctl clients -j`.
 
 ---
+
+### 6.8 WARP Terms of Service gate (fresh install stops here)
+
+Symptom: `cloudflare-manager status` shows `state: unknown`, `Fireflies WARP : DISCONNECTED`, and this detail:
+
+```
+Please accept the WARP Terms of Service by running this command in a TTY or by passing the --accept-tos flag.
+```
+
+Every bare `warp-cli` call fails the same way, including `warp-cli status`. The controller calls `warp-cli` without `--accept-tos`, so it cannot read Fireflies state and refuses to switch. Passing `--accept-tos` to `registration new` alone did not fix it.
+
+Fix, once per machine (after enrolment in 4.2):
+
+```bash
+printf 'y\n' | script -qc 'warp-cli registration show' /dev/null
+warp-cli status                      # must now run without the flag; expect Status update: Disconnected
+cloudflare-manager status            # Fireflies should now show DISCONNECTED, not unknown
+```
+
+### 6.9 Other fresh-install gotchas (2026-11-29)
+
+- `install: cannot create regular file '/usr/local/libexec/...': No such file or directory`: run `sudo mkdir -p /usr/local/libexec` first (step 4.3).
+- `sudo /usr/local/libexec/cloudflare-manager-privileged check` prints `Expected a non-root Polkit caller.` This is correct. The helper only runs through `pkexec`. Test through `cloudflare-manager` instead.
+- `ls -l /etc/wireguard/wgcf-personal.conf` as the user returns `Permission denied` because the file is `root:root 600`. Inspect it with `sudo ls -l`.
+- `sudo wg-quick up wgcf-personal` ends with `ls` output and a non-zero exit when the test is chained with `&&`. Run the three commands on separate lines.
+- Verified working end state: `cloudflare-manager connect personal` gives `Active connection : PERSONAL`, and `curl -s https://www.cloudflare.com/cdn-cgi/trace` shows `warp=on`.
 
 ## 7. Operating notes for the next agent
 
