@@ -38,6 +38,7 @@ sudo pacman -S --needed 1password 1password-cli      # Omarchy repo
 sudo pacman -S --needed wechat-bin                    # Omarchy repo, Tencent official client
 sudo pacman -S --needed kubectl kubectx               # extra
 sudo pacman -S --needed opentofu terragrunt           # extra; terragrunt uses tofu by default
+sudo pacman -S --needed vault                         # extra; HashiCorp Vault CLI, see 1.6c
 sudo pacman -S --needed mongodb-compass-bin           # see 1.3, do not use the source build
 sudo pacman -S --needed wgcf wireguard-tools          # Cloudflare WARP, see section 4
 sudo pacman -S --needed steam                         # better via section 1.4
@@ -148,6 +149,17 @@ terragrunt --version           # expect terragrunt 1.1.6 or later
 ```
 
 Tested with a scratch module: `terragrunt run --non-interactive -- apply -auto-approve` and `terragrunt run -- output` both ran through `tofu`.
+
+### 1.6c HashiCorp Vault (CLI)
+
+Official repos (`extra`). Install with pacman, not the HashiCorp tarball or Homebrew tap. The package also creates a `vault` system user and group (UID/GID 960) and a `vault` daemon unit. The unit is not enabled, and no server was configured on this machine.
+
+```bash
+sudo pacman -S --needed vault
+vault version                  # expect Vault v2.1.1 or later
+```
+
+Point the CLI at a server with `VAULT_ADDR` (for example in `~/.bashrc`) before any command.
 
 ### 1.7 Removed packages and apps (do not reinstall)
 
@@ -453,10 +465,11 @@ Not in the repo, regenerate on each machine: `~/wgcf/*` (keys), the Fireflies Ap
 # packages
 pacman -Q 1password 1password-cli wechat-bin kubectl kubectx mongodb-compass-bin steam wgcf wireguard-tools cloudflare-warp-bin moomoo 2>&1
 brew list --cask gcloud-cli
-command -v gcloud gke-gcloud-auth-plugin kubectl kubens op cqlsh tofu terragrunt
+command -v gcloud gke-gcloud-auth-plugin kubectl kubens op cqlsh tofu terragrunt vault
 cqlsh --version
 tofu version | head -1
 terragrunt --version | head -1
+vault version
 
 # input
 busctl --user call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 InputMethodGroupInfo s Default   # includes "pinyin"
@@ -489,7 +502,7 @@ Expected removals: `command -v superwhisper` (none), `ls ~/.local/share/applicat
 
 ## 11. Change log (this machine, 29 November 2026)
 
-- **Installed:** `opentofu` 1.13.1 and `terragrunt` 1.1.6 (pacman; replaces Terraform), `cqlsh` 6.2.2 via uv (ScyllaDB/Cassandra CLI), Linux Homebrew 7.0.17, gcloud-cli cask, `gke-gcloud-auth-plugin`, `1password`, `1password-cli`, `wechat-bin`, `kubectl`, `kubectx`, `mongodb-compass-bin` (1.53.2), `steam` (via Omarchy), `moomoo` (AUR), `wgcf`, `wireguard-tools`, `cloudflare-warp-bin`, Fireflies AppImage, `costafot.markets` plugin, `local.nightlight` plugin.
+- **Installed:** `vault` 2.1.1 (pacman, HashiCorp Vault CLI), `opentofu` 1.13.1 and `terragrunt` 1.1.6 (pacman; replaces Terraform), `cqlsh` 6.2.2 via uv (ScyllaDB/Cassandra CLI), Linux Homebrew 7.0.17, gcloud-cli cask, `gke-gcloud-auth-plugin`, `1password`, `1password-cli`, `wechat-bin`, `kubectl`, `kubectx`, `mongodb-compass-bin` (1.53.2), `steam` (via Omarchy), `moomoo` (AUR), `wgcf`, `wireguard-tools`, `cloudflare-warp-bin`, Fireflies AppImage, `costafot.markets` plugin, `local.nightlight` plugin.
 - **Removed:** `google-cloud-cli-lite`, the gcloud tarball SDK, `superwhisper-bin` and its plugin/tray entry, `grvc.stonks`, YouTube/WhatsApp/X web apps, the Windows VM launcher icon, and their caches.
 - **Configured:** YouTube and WhatsApp web-app binds unbound (`hl.unbind`), Superwhisper runtime binds removed, Chinese Simplified Pinyin input (fcitx5, `omarchy setup input pinyin`, SUPER + I to switch; section 1.8), natural scrolling, `SUPER + W` browser tab close, Fireflies push-to-talk keys, 1Password tiling, Fireflies minimized autostart, `alias k`, `alias ll`, kubectl completion, Kubernetes contexts for four clusters, Cloudflare WARP (Personal + Fireflies), night light tuner, Markets on the left bar.
 - **Fixed:**
