@@ -125,6 +125,17 @@ The `gke-gcloud-auth-plugin` binary sits in the SDK `bin` directory, which must 
 
 **Removed and not to reinstall:** `google-cloud-cli-lite` (pacman), and the hand-installed tarball SDK at `~/google-cloud-sdk`. Their `.bashrc` lines were deleted, and `~/.config/gcloud` was removed.
 
+### 1.6a CQL shell (ScyllaDB / Cassandra)
+
+`cqlsh` is the CQL client for both ScyllaDB and Apache Cassandra. Install with uv, not a database server:
+
+```bash
+uv tool install cqlsh          # installs ~/.local/share/uv/tools/cqlsh, links ~/.local/bin/cqlsh
+cqlsh --version                # expect cqlsh 6.2.2 (or later)
+```
+
+`~/.local/bin` is on `PATH` through `~/.bashrc` (Omarchy `env` line), so new shells find `cqlsh`. Connect to a cluster with `cqlsh <host> <port>`; no server was installed on this machine. Update with `uv tool upgrade cqlsh`.
+
 ### 1.7 Removed packages and apps (do not reinstall)
 
 | Item | How it was removed |
@@ -400,7 +411,8 @@ Not in the repo, regenerate on each machine: `~/wgcf/*` (keys), the Fireflies Ap
 # packages
 pacman -Q 1password 1password-cli wechat-bin kubectl kubectx mongodb-compass-bin steam wgcf wireguard-tools cloudflare-warp-bin moomoo 2>&1
 brew list --cask gcloud-cli
-command -v gcloud gke-gcloud-auth-plugin kubectl kubens op
+command -v gcloud gke-gcloud-auth-plugin kubectl kubens op cqlsh
+cqlsh --version
 
 # kube
 kubectl config get-contexts
@@ -430,7 +442,7 @@ Expected removals: `command -v superwhisper` (none), `ls ~/.local/share/applicat
 
 ## 11. Change log (this machine, 29 November 2026)
 
-- **Installed:** Linux Homebrew 7.0.17, gcloud-cli cask, `gke-gcloud-auth-plugin`, `1password`, `1password-cli`, `wechat-bin`, `kubectl`, `kubectx`, `mongodb-compass-bin` (1.53.2), `steam` (via Omarchy), `moomoo` (AUR), `wgcf`, `wireguard-tools`, `cloudflare-warp-bin`, Fireflies AppImage, `costafot.markets` plugin, `local.nightlight` plugin.
+- **Installed:** `cqlsh` 6.2.2 via uv (ScyllaDB/Cassandra CLI), Linux Homebrew 7.0.17, gcloud-cli cask, `gke-gcloud-auth-plugin`, `1password`, `1password-cli`, `wechat-bin`, `kubectl`, `kubectx`, `mongodb-compass-bin` (1.53.2), `steam` (via Omarchy), `moomoo` (AUR), `wgcf`, `wireguard-tools`, `cloudflare-warp-bin`, Fireflies AppImage, `costafot.markets` plugin, `local.nightlight` plugin.
 - **Removed:** `google-cloud-cli-lite`, the gcloud tarball SDK, `superwhisper-bin` and its plugin/tray entry, `grvc.stonks`, YouTube/WhatsApp/X web apps, the Windows VM launcher icon, and their caches.
 - **Configured:** natural scrolling, `SUPER + W` browser tab close, Fireflies push-to-talk keys, 1Password tiling, Fireflies minimized autostart, `alias k`, `alias ll`, kubectl completion, Kubernetes contexts for four clusters, Cloudflare WARP (Personal + Fireflies), night light tuner, Markets on the left bar.
 - **Fixed:**
