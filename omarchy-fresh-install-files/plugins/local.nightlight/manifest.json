@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "local.nightlight",
+  "name": "Night Light",
+  "version": "1.0.0",
+  "author": "Local",
+  "license": "MIT",
+  "description": "Tune the hyprsunset night light temperature from the bar.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Night Light",
+    "description": "Shows the current screen temperature. Click to warm or cool it.",
+    "category": "System",
+    "aliases": [
+      "nightlight",
+      "night",
+      "redshift",
+      "hyprsunset",
+      "temperature"
+    ],
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
