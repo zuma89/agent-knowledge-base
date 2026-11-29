@@ -27,11 +27,11 @@ Panel {
   property bool cursorActive: false
   property int cursorIndex: 0
   readonly property bool busy: applyProc.running
+  // Slider position while dragging; the real temperature changes on release.
+  property int pending: 6500
   readonly property bool warm: temperature < 6000  // Omarchy: 6000 K is identity, i.e. off
 
   readonly property var options: [
-    { key: "warmer", label: "Warmer  −250 K", icon: "" },
-    { key: "cooler", label: "Cooler  +250 K", icon: "" },
     { key: "night",  label: "Night  4000 K",  icon: "" },
     { key: "day",    label: "Day  6500 K",    icon: "" }
   ]
@@ -50,13 +50,12 @@ Panel {
       "hyprctl hyprsunset temperature " + target
     ]
     applyProc.targetTemp = target
+    pending = target
     applyProc.running = true
   }
 
   function choose(key) {
-    if (key === "warmer") apply(temperature - step)
-    else if (key === "cooler") apply(temperature + step)
-    else if (key === "night") apply(nightTemp)
+    if (key === "night") apply(nightTemp)
     else if (key === "day") apply(dayTemp)
   }
 
@@ -75,7 +74,10 @@ Panel {
       waitForEnd: true
       onStreamFinished: {
         var match = String(text || "").match(/\d+/)
-        if (match) root.temperature = parseInt(match[0], 10)
+        if (match) {
+          root.temperature = parseInt(match[0], 10)
+          if (!applyProc.running) root.pending = root.temperature
+        }
       }
     }
   }
@@ -185,7 +187,7 @@ Panel {
             }
 
             Text {
-              text: root.temperature + " K" + (root.warm ? " · warm" : " · day")
+              text: root.shown + " K" + (root.warm ? " · night light on" : " · day")
               textFormat: Text.PlainText
               color: root.bar.foreground
               opacity: 0.6
@@ -204,6 +206,59 @@ Panel {
             text: "Temperature"
             foreground: root.bar.foreground
             fontFamily: root.bar.fontFamily
+          }
+
+          PanelSlider {
+            id: tempSlider
+            bar: root.bar
+            width: parent.width
+            minimum: root.minTemp
+            maximum: root.maxTemp
+            step: 50
+            integer: true
+            value: root.temperature
+            enabled: !root.busy
+            opacity: root.busy ? 0.5 : 1.0
+            onMoved: function(v) { root.pending = Math.round(v) }
+            onReleased: function(v) { root.apply(Math.round(v)) }
+          }
+
+          Text {
+            id: readout
+            width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            text: root.shown + " K"
+            textFormat: Text.PlainText
+            color: root.bar.foreground
+            font.family: root.bar.fontFamily
+            font.pixelSize: Style.font.bodySmall
+            font.bold: true
+          }
+
+          Item {
+            width: parent.width
+            implicitHeight: warmLabel.implicitHeight
+
+            Text {
+              id: warmLabel
+              anchors.left: parent.left
+              text: "Warm  " + root.minTemp + " K"
+              textFormat: Text.PlainText
+              color: root.bar.foreground
+              opacity: 0.6
+              font.family: root.bar.fontFamily
+              font.pixelSize: Style.font.bodySmall
+            }
+
+            Text {
+              anchors.right: parent.right
+              text: root.maxTemp + " K  Cool"
+              textFormat: Text.PlainText
+              color: root.bar.foreground
+              opacity: 0.6
+              font.family: root.bar.fontFamily
+              font.pixelSize: Style.font.bodySmall
+            }
           }
 
           Repeater {
