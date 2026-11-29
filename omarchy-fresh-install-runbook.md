@@ -37,6 +37,8 @@ Steps marked **(you)** need your browser login, a password prompt, or your decis
 sudo pacman -S --needed 1password 1password-cli      # Omarchy repo
 sudo pacman -S --needed wechat-bin                    # Omarchy repo, Tencent official client
 sudo pacman -S --needed kubectl kubectx               # extra
+sudo pacman -S --needed opentofu terragrunt           # extra; terragrunt uses tofu by default
+sudo pacman -S --needed vault                         # extra; HashiCorp Vault CLI, see 1.6c
 sudo pacman -S --needed mongodb-compass-bin           # see 1.3, do not use the source build
 sudo pacman -S --needed wgcf wireguard-tools          # Cloudflare WARP, see section 4
 sudo pacman -S --needed steam                         # better via section 1.4
@@ -136,6 +138,29 @@ cqlsh --version                # expect cqlsh 6.2.2 (or later)
 
 `~/.local/bin` is on `PATH` through `~/.bashrc` (Omarchy `env` line), so new shells find `cqlsh`. Connect to a cluster with `cqlsh <host> <port>`; no server was installed on this machine. Update with `uv tool upgrade cqlsh`.
 
+### 1.6b OpenTofu and Terragrunt
+
+OpenTofu replaces Terraform. Terragrunt uses `tofu` on `PATH` by default (`--tf-path` default, `$TG_TF_PATH` override), so no `terraform` binary is needed.
+
+```bash
+sudo pacman -S --needed opentofu terragrunt
+tofu version                   # expect OpenTofu v1.13.1 or later
+terragrunt --version           # expect terragrunt 1.1.6 or later
+```
+
+Tested with a scratch module: `terragrunt run --non-interactive -- apply -auto-approve` and `terragrunt run -- output` both ran through `tofu`.
+
+### 1.6c HashiCorp Vault (CLI)
+
+Official repos (`extra`). Install with pacman, not the HashiCorp tarball or Homebrew tap. The package also creates a `vault` system user and group (UID/GID 960) and a `vault` daemon unit. The unit is not enabled, and no server was configured on this machine.
+
+```bash
+sudo pacman -S --needed vault
+vault version                  # expect Vault v2.1.1 or later
+```
+
+Point the CLI at a server with `VAULT_ADDR` (for example in `~/.bashrc`) before any command.
+
 ### 1.7 Removed packages and apps (do not reinstall)
 
 | Item | How it was removed |
@@ -148,6 +173,26 @@ cqlsh --version                # expect cqlsh 6.2.2 (or later)
 | Electron build caches | `~/.cache/yay/electron37`, `~/.cache/yay/mongodb-compass` |
 
 Left on disk on purpose: `~/.config/superwhisper` and `~/.local/share/superwhisper` (settings, history). `~/.config/MongoDB Compass` (may hold saved connections). `/var/cache/pacman/pkg` (1.4 GB; clear with `sudo paccache -rk1`).
+
+### 1.8 Chinese input (Simplified Pinyin, fcitx5)
+
+Omarchy runs fcitx5 by default (`INPUT_METHOD=fcitx`, `XMODIFIERS=@im=fcitx`, `QT_IM_MODULE=fcitx`). The `pinyin` preset (`/usr/share/omarchy/default/input-methods/presets.json`) uses `fcitx5-chinese-addons` from the official repos. No Hyprland edit is needed.
+
+```bash
+omarchy setup input pinyin     # installs fcitx5-chinese-addons if missing, then adds the pinyin engine to the live fcitx5 group
+```
+
+Switch input with **SUPER + I** (Omarchy default, `omarchy-input-method cycle`). **SUPER + SHIFT + I** cycles back. A lone Shift toggles Pinyin and Latin input (`Shift_L` in `~/.config/fcitx5/config`). Ctrl+Space stays with tmux/Herdr.
+
+Verify:
+
+```bash
+busctl --user call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 InputMethodGroupInfo s Default   # expect "keyboard-us" and "pinyin"
+omarchy-input-method cycle && fcitx5-remote -n   # expect pinyin
+omarchy-input-method cycle back                   # back to keyboard-us
+```
+
+Caveat: `omarchy setup input pinyin` writes the live fcitx5 profile (`~/.config/fcitx5/profile`). It does not update `/etc/omarchy/input-method`, which still says `INPUT_METHOD=none`. If the profile resets, rerun `omarchy setup input pinyin` after login.
 
 ---
 
@@ -300,6 +345,15 @@ Personal additions are collected in `omarchy-fresh-install-files/hypr-personal-s
   - Brave Origin has no browser tag from Omarchy, so the function matches its window class `brave-origin` directly.
 - Fireflies push-to-talk: `o.bind_hold("ALT + Alt_R", ...)` and `o.bind_hold("ALT + SPACE", ...)` call `~/.local/bin/fireflies-talk-keys --talk-start` / `--talk-stop`. The helper is a copy of `resources/talk-helpers/linux-talk-keys` from the AppImage. The Fireflies app must be running. Omarchy's own ALT+SPACE and Right Alt dictation bindings only load when a dictation backend is installed. They conflict with these if one is reinstalled.
 
+- Omarchy's default YouTube and WhatsApp web app binds are removed because the apps are removed:
+  ```lua
+  hl.unbind("SUPER + SHIFT + Y")
+  hl.unbind("SUPER + SHIFT + ALT + G")
+  ```
+  `hl.unbind` removes every bind on that chord, so only use it when no personal bind shares the chord.
+- Superwhisper's `CTRL + ALT + Space` (toggle) and `Escape` (cancel) binds were runtime-only, not in any config. `hyprctl reload` does not clear them. Remove with `hyprctl eval 'hl.unbind("CTRL + ALT + space")'` and `hyprctl eval 'hl.unbind("Escape")'`. They do not return after a Hyprland restart.
+- Verify: `hyprctl binds -j` should show no entries whose description contains `Superwhisper`, `YouTube` or `WhatsApp`.
+
 ### 5.2 Input (`input.lua`): natural scrolling for mouse and touchpad
 
 ```lua
@@ -411,8 +465,14 @@ Not in the repo, regenerate on each machine: `~/wgcf/*` (keys), the Fireflies Ap
 # packages
 pacman -Q 1password 1password-cli wechat-bin kubectl kubectx mongodb-compass-bin steam wgcf wireguard-tools cloudflare-warp-bin moomoo 2>&1
 brew list --cask gcloud-cli
-command -v gcloud gke-gcloud-auth-plugin kubectl kubens op cqlsh
+command -v gcloud gke-gcloud-auth-plugin kubectl kubens op cqlsh tofu terragrunt vault
 cqlsh --version
+tofu version | head -1
+terragrunt --version | head -1
+vault version
+
+# input
+busctl --user call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 InputMethodGroupInfo s Default   # includes "pinyin"
 
 # kube
 kubectl config get-contexts
@@ -442,9 +502,9 @@ Expected removals: `command -v superwhisper` (none), `ls ~/.local/share/applicat
 
 ## 11. Change log (this machine, 29 November 2026)
 
-- **Installed:** `cqlsh` 6.2.2 via uv (ScyllaDB/Cassandra CLI), Linux Homebrew 7.0.17, gcloud-cli cask, `gke-gcloud-auth-plugin`, `1password`, `1password-cli`, `wechat-bin`, `kubectl`, `kubectx`, `mongodb-compass-bin` (1.53.2), `steam` (via Omarchy), `moomoo` (AUR), `wgcf`, `wireguard-tools`, `cloudflare-warp-bin`, Fireflies AppImage, `costafot.markets` plugin, `local.nightlight` plugin.
+- **Installed:** `vault` 2.1.1 (pacman, HashiCorp Vault CLI), `opentofu` 1.13.1 and `terragrunt` 1.1.6 (pacman; replaces Terraform), `cqlsh` 6.2.2 via uv (ScyllaDB/Cassandra CLI), Linux Homebrew 7.0.17, gcloud-cli cask, `gke-gcloud-auth-plugin`, `1password`, `1password-cli`, `wechat-bin`, `kubectl`, `kubectx`, `mongodb-compass-bin` (1.53.2), `steam` (via Omarchy), `moomoo` (AUR), `wgcf`, `wireguard-tools`, `cloudflare-warp-bin`, Fireflies AppImage, `costafot.markets` plugin, `local.nightlight` plugin.
 - **Removed:** `google-cloud-cli-lite`, the gcloud tarball SDK, `superwhisper-bin` and its plugin/tray entry, `grvc.stonks`, YouTube/WhatsApp/X web apps, the Windows VM launcher icon, and their caches.
-- **Configured:** natural scrolling, `SUPER + W` browser tab close, Fireflies push-to-talk keys, 1Password tiling, Fireflies minimized autostart, `alias k`, `alias ll`, kubectl completion, Kubernetes contexts for four clusters, Cloudflare WARP (Personal + Fireflies), night light tuner, Markets on the left bar.
+- **Configured:** YouTube and WhatsApp web-app binds unbound (`hl.unbind`), Superwhisper runtime binds removed, Chinese Simplified Pinyin input (fcitx5, `omarchy setup input pinyin`, SUPER + I to switch; section 1.8), natural scrolling, `SUPER + W` browser tab close, Fireflies push-to-talk keys, 1Password tiling, Fireflies minimized autostart, `alias k`, `alias ll`, kubectl completion, Kubernetes contexts for four clusters, Cloudflare WARP (Personal + Fireflies), night light tuner, Markets on the left bar.
 - **Fixed:**
   - Electron source build pulling all of Chromium: killed, use the `-bin` packages.
   - `kubens` failing on `gke-gcloud-auth-plugin not found`: plugin now on `PATH`.
