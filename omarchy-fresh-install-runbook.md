@@ -149,6 +149,26 @@ cqlsh --version                # expect cqlsh 6.2.2 (or later)
 
 Left on disk on purpose: `~/.config/superwhisper` and `~/.local/share/superwhisper` (settings, history). `~/.config/MongoDB Compass` (may hold saved connections). `/var/cache/pacman/pkg` (1.4 GB; clear with `sudo paccache -rk1`).
 
+### 1.8 Chinese input (Simplified Pinyin, fcitx5)
+
+Omarchy runs fcitx5 by default (`INPUT_METHOD=fcitx`, `XMODIFIERS=@im=fcitx`, `QT_IM_MODULE=fcitx`). The `pinyin` preset (`/usr/share/omarchy/default/input-methods/presets.json`) uses `fcitx5-chinese-addons` from the official repos. No Hyprland edit is needed.
+
+```bash
+omarchy setup input pinyin     # installs fcitx5-chinese-addons if missing, then adds the pinyin engine to the live fcitx5 group
+```
+
+Switch input with **SUPER + I** (Omarchy default, `omarchy-input-method cycle`). **SUPER + SHIFT + I** cycles back. A lone Shift toggles Pinyin and Latin input (`Shift_L` in `~/.config/fcitx5/config`). Ctrl+Space stays with tmux/Herdr.
+
+Verify:
+
+```bash
+busctl --user call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 InputMethodGroupInfo s Default   # expect "keyboard-us" and "pinyin"
+omarchy-input-method cycle && fcitx5-remote -n   # expect pinyin
+omarchy-input-method cycle back                   # back to keyboard-us
+```
+
+Caveat: `omarchy setup input pinyin` writes the live fcitx5 profile (`~/.config/fcitx5/profile`). It does not update `/etc/omarchy/input-method`, which still says `INPUT_METHOD=none`. If the profile resets, rerun `omarchy setup input pinyin` after login.
+
 ---
 
 ## 2. Kubernetes
@@ -414,6 +434,9 @@ brew list --cask gcloud-cli
 command -v gcloud gke-gcloud-auth-plugin kubectl kubens op cqlsh
 cqlsh --version
 
+# input
+busctl --user call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 InputMethodGroupInfo s Default   # includes "pinyin"
+
 # kube
 kubectl config get-contexts
 kubectl config current-context                  # expect fireflies-ai-staging
@@ -444,7 +467,7 @@ Expected removals: `command -v superwhisper` (none), `ls ~/.local/share/applicat
 
 - **Installed:** `cqlsh` 6.2.2 via uv (ScyllaDB/Cassandra CLI), Linux Homebrew 7.0.17, gcloud-cli cask, `gke-gcloud-auth-plugin`, `1password`, `1password-cli`, `wechat-bin`, `kubectl`, `kubectx`, `mongodb-compass-bin` (1.53.2), `steam` (via Omarchy), `moomoo` (AUR), `wgcf`, `wireguard-tools`, `cloudflare-warp-bin`, Fireflies AppImage, `costafot.markets` plugin, `local.nightlight` plugin.
 - **Removed:** `google-cloud-cli-lite`, the gcloud tarball SDK, `superwhisper-bin` and its plugin/tray entry, `grvc.stonks`, YouTube/WhatsApp/X web apps, the Windows VM launcher icon, and their caches.
-- **Configured:** natural scrolling, `SUPER + W` browser tab close, Fireflies push-to-talk keys, 1Password tiling, Fireflies minimized autostart, `alias k`, `alias ll`, kubectl completion, Kubernetes contexts for four clusters, Cloudflare WARP (Personal + Fireflies), night light tuner, Markets on the left bar.
+- **Configured:** Chinese Simplified Pinyin input (fcitx5, `omarchy setup input pinyin`, SUPER + I to switch; section 1.8), natural scrolling, `SUPER + W` browser tab close, Fireflies push-to-talk keys, 1Password tiling, Fireflies minimized autostart, `alias k`, `alias ll`, kubectl completion, Kubernetes contexts for four clusters, Cloudflare WARP (Personal + Fireflies), night light tuner, Markets on the left bar.
 - **Fixed:**
   - Electron source build pulling all of Chromium: killed, use the `-bin` packages.
   - `kubens` failing on `gke-gcloud-auth-plugin not found`: plugin now on `PATH`.
