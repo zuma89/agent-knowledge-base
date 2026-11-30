@@ -72,7 +72,10 @@ sudo pacman -S --needed wgcf wireguard-tools            # Cloudflare WARP (phase
 yay -S --needed cloudflare-warp-bin                     # official WARP client, AUR
 yay -S --needed moomoo                                  # moomoo desktop, official .deb with pinned sha256
 yay -S --needed elasticvue-bin                          # Elasticvue, GUI for Elasticsearch (https://github.com/cars10/elasticvue)
+yay -S --needed mongosh-bin                             # MongoDB Shell (CLI), prebuilt binary
 ```
+
+`mongosh` is not in the official repos. The AUR has `mongosh` (Node.js build), `mongosh-git` and `mongosh-bin`. Use `mongosh-bin`: it is the prebuilt binary, so there is no source build. It depends on `krb5` and also installs a `mongosh-bin-debug` split package. Check with `mongosh --version` (2.14.3 was installed). Connect with `mongosh "<connection string>"`. No MongoDB server runs on this machine; `mongodb-compass-bin` is the GUI client.
 
 Elasticvue installs `/usr/bin/elasticvue` and `elasticvue.desktop`, so it appears in the app launcher. It has no dependencies and needs no login. Add each Elasticsearch cluster inside the app.
 
@@ -425,10 +428,11 @@ cloudflare-manager status                                 # Active connection : 
 
 ```bash
 # packages
-pacman -Q 1password 1password-cli wechat-bin kubectl kubectx mongodb-compass-bin steam wgcf wireguard-tools cloudflare-warp-bin moomoo elasticvue-bin 2>&1
+pacman -Q 1password 1password-cli wechat-bin kubectl kubectx mongodb-compass-bin steam wgcf wireguard-tools cloudflare-warp-bin moomoo elasticvue-bin mongosh-bin 2>&1
 brew list --cask gcloud-cli
-command -v gcloud gke-gcloud-auth-plugin kubectl kubens op cqlsh tofu terragrunt vault
+command -v gcloud gke-gcloud-auth-plugin kubectl kubens op cqlsh tofu terragrunt vault mongosh
 cqlsh --version
+mongosh --version                               # 2.14.3 or later
 tofu version | head -1                          # OpenTofu v1.13.1 or later
 terragrunt --version | head -1                  # terragrunt 1.1.6 or later
 vault version                                   # Vault v2.1.1 or later
@@ -514,7 +518,7 @@ Not in the repo, regenerate on each machine: `~/wgcf/*` (keys), the Fireflies Ap
 
 ### E. History (reference machine, 29 November 2026)
 
-- **Installed:** `vault` 2.1.1, `opentofu` 1.13.1, `terragrunt` 1.1.6, `cqlsh` 6.2.2 (uv), Linux Homebrew 7.0.17, gcloud-cli cask, `gke-gcloud-auth-plugin`, `1password`, `1password-cli`, `wechat-bin`, `kubectl`, `kubectx`, `mongodb-compass-bin` 1.53.2, `steam` (via Omarchy), `moomoo` (AUR), `elasticvue-bin` 2.0.0 (AUR), `wgcf`, `wireguard-tools`, `cloudflare-warp-bin`, Fireflies AppImage, plugins `costafot.markets` and `local.nightlight`.
+- **Installed:** `vault` 2.1.1, `opentofu` 1.13.1, `terragrunt` 1.1.6, `cqlsh` 6.2.2 (uv), Linux Homebrew 7.0.17, gcloud-cli cask, `gke-gcloud-auth-plugin`, `1password`, `1password-cli`, `wechat-bin`, `kubectl`, `kubectx`, `mongodb-compass-bin` 1.53.2, `steam` (via Omarchy), `moomoo` (AUR), `elasticvue-bin` 2.0.0 (AUR), `mongosh-bin` 2.14.3 (AUR), `wgcf`, `wireguard-tools`, `cloudflare-warp-bin`, Fireflies AppImage, plugins `costafot.markets` and `local.nightlight`.
 - **Removed:** see section A.
 - **Configured:** YouTube and WhatsApp web-app binds unbound, Chinese Simplified Pinyin input, natural scrolling, `SUPER + W` browser tab close, Fireflies push-to-talk keys, 1Password tiling, Fireflies minimized autostart, `alias k`, `alias ll`, kubectl completion, Kubernetes contexts for four clusters, Cloudflare WARP (Personal + Fireflies), night light tuner, Markets on the left bar.
 - **Tested:** `terragrunt run --non-interactive -- apply -auto-approve` and `terragrunt run -- output` against a scratch module, both through `tofu`.
