@@ -71,7 +71,10 @@ sudo pacman -S --needed wgcf wireguard-tools            # Cloudflare WARP (phase
 
 yay -S --needed cloudflare-warp-bin                     # official WARP client, AUR
 yay -S --needed moomoo                                  # moomoo desktop, official .deb with pinned sha256
+yay -S --needed elasticvue-bin                          # Elasticvue, GUI for Elasticsearch (https://github.com/cars10/elasticvue)
 ```
+
+Elasticvue installs `/usr/bin/elasticvue` and `elasticvue.desktop`, so it appears in the app launcher. It has no dependencies and needs no login. Add each Elasticsearch cluster inside the app.
 
 Steam goes through Omarchy, not pacman. It installs the 32-bit GPU drivers that match the machine first, then `steam`. Steam starts at the end; sign in on first run (phase 6).
 
@@ -422,7 +425,7 @@ cloudflare-manager status                                 # Active connection : 
 
 ```bash
 # packages
-pacman -Q 1password 1password-cli wechat-bin kubectl kubectx mongodb-compass-bin steam wgcf wireguard-tools cloudflare-warp-bin moomoo 2>&1
+pacman -Q 1password 1password-cli wechat-bin kubectl kubectx mongodb-compass-bin steam wgcf wireguard-tools cloudflare-warp-bin moomoo elasticvue-bin 2>&1
 brew list --cask gcloud-cli
 command -v gcloud gke-gcloud-auth-plugin kubectl kubens op cqlsh tofu terragrunt vault
 cqlsh --version
@@ -511,7 +514,7 @@ Not in the repo, regenerate on each machine: `~/wgcf/*` (keys), the Fireflies Ap
 
 ### E. History (reference machine, 29 November 2026)
 
-- **Installed:** `vault` 2.1.1, `opentofu` 1.13.1, `terragrunt` 1.1.6, `cqlsh` 6.2.2 (uv), Linux Homebrew 7.0.17, gcloud-cli cask, `gke-gcloud-auth-plugin`, `1password`, `1password-cli`, `wechat-bin`, `kubectl`, `kubectx`, `mongodb-compass-bin` 1.53.2, `steam` (via Omarchy), `moomoo` (AUR), `wgcf`, `wireguard-tools`, `cloudflare-warp-bin`, Fireflies AppImage, plugins `costafot.markets` and `local.nightlight`.
+- **Installed:** `vault` 2.1.1, `opentofu` 1.13.1, `terragrunt` 1.1.6, `cqlsh` 6.2.2 (uv), Linux Homebrew 7.0.17, gcloud-cli cask, `gke-gcloud-auth-plugin`, `1password`, `1password-cli`, `wechat-bin`, `kubectl`, `kubectx`, `mongodb-compass-bin` 1.53.2, `steam` (via Omarchy), `moomoo` (AUR), `elasticvue-bin` 2.0.0 (AUR), `wgcf`, `wireguard-tools`, `cloudflare-warp-bin`, Fireflies AppImage, plugins `costafot.markets` and `local.nightlight`.
 - **Removed:** see section A.
 - **Configured:** YouTube and WhatsApp web-app binds unbound, Chinese Simplified Pinyin input, natural scrolling, `SUPER + W` browser tab close, Fireflies push-to-talk keys, 1Password tiling, Fireflies minimized autostart, `alias k`, `alias ll`, kubectl completion, Kubernetes contexts for four clusters, Cloudflare WARP (Personal + Fireflies), night light tuner, Markets on the left bar.
 - **Tested:** `terragrunt run --non-interactive -- apply -auto-approve` and `terragrunt run -- output` against a scratch module, both through `tofu`.
