@@ -71,6 +71,7 @@ sudo pacman -S --needed wgcf wireguard-tools            # Cloudflare WARP (phase
 sudo pacman -S --needed postgresql-libs                 # psql client only, no server (extra)
 sudo pacman -S --needed valkey                          # provides redis-cli and valkey-cli; no server started (extra)
 sudo pacman -S --needed rust                            # rustc, cargo, rustfmt, clippy (extra)
+sudo pacman -S --needed caligula                        # TUI for writing disk images (extra)
 
 yay -S --needed cloudflare-warp-bin                     # official WARP client, AUR
 yay -S --needed moomoo                                  # moomoo desktop, official .deb with pinned sha256
@@ -81,6 +82,8 @@ yay -S --needed mongosh-bin                             # MongoDB Shell (CLI), p
 `mongosh` is not in the official repos. The AUR has `mongosh` (Node.js build), `mongosh-git` and `mongosh-bin`. Use `mongosh-bin`: it is the prebuilt binary, so there is no source build. It depends on `krb5` and also installs a `mongosh-bin-debug` split package. Check with `mongosh --version` (2.14.3 was installed). Connect with `mongosh "<connection string>"`. No MongoDB server runs on this machine; `mongodb-compass-bin` is the GUI client.
 
 `psql` comes from `postgresql-libs`, which ships the client only. Do not install `postgresql` unless a local server is needed. `redis-cli` comes from `valkey`, since Arch dropped the `redis` package. `valkey` ships `redis-cli` and `valkey-cli` and does not enable its service. Check with `redis-cli --version` (valkey-cli 9.1.2 was installed).
+
+`caligula` writes disk images (ISO to USB) and runs as root. It is a raw block writer: pick the target USB stick in the TUI and never the system disk. Check with `caligula --version` (0.5.0 was installed). Run it only when you need it; it is not needed for setup.
 
 `rust` from the official repos includes `rustc` and `cargo`, so `rustup` is not needed. Updates come with `omarchy update` / `sudo pacman -Syu`. Check with `rustc --version` and `cargo --version` (1.99.1 was installed). Do not install a second toolchain through `rustup` alongside it, because the two conflict on `PATH`.
 
@@ -437,7 +440,7 @@ cloudflare-manager status                                 # Active connection : 
 # packages
 pacman -Q 1password 1password-cli wechat-bin kubectl kubectx mongodb-compass-bin steam wgcf wireguard-tools cloudflare-warp-bin moomoo elasticvue-bin mongosh-bin 2>&1
 brew list --cask gcloud-cli
-command -v gcloud gke-gcloud-auth-plugin kubectl kubens op cqlsh tofu terragrunt vault mongosh psql redis-cli rustc cargo
+command -v gcloud gke-gcloud-auth-plugin kubectl kubens op cqlsh tofu terragrunt vault mongosh psql redis-cli rustc cargo caligula
 cqlsh --version
 mongosh --version                               # 2.14.3 or later
 psql --version                                  # 18.6 or later
@@ -529,7 +532,7 @@ Not in the repo, regenerate on each machine: `~/wgcf/*` (keys), the Fireflies Ap
 
 ### E. History (reference machine, 29 November 2026)
 
-- **Installed:** `vault` 2.1.1, `opentofu` 1.13.1, `terragrunt` 1.1.6, `cqlsh` 6.2.2 (uv), Linux Homebrew 7.0.17, gcloud-cli cask, `gke-gcloud-auth-plugin`, `1password`, `1password-cli`, `wechat-bin`, `kubectl`, `kubectx`, `mongodb-compass-bin` 1.53.2, `steam` (via Omarchy), `moomoo` (AUR), `elasticvue-bin` 2.0.0 (AUR), `mongosh-bin` 2.14.3 (AUR), `postgresql-libs` 18.6 (psql client), `valkey` 9.1.2 (redis-cli), `rust` 1.99.1 (rustc, cargo), `wgcf`, `wireguard-tools`, `cloudflare-warp-bin`, Fireflies AppImage, plugins `costafot.markets` and `local.nightlight`.
+- **Installed:** `vault` 2.1.1, `opentofu` 1.13.1, `terragrunt` 1.1.6, `cqlsh` 6.2.2 (uv), Linux Homebrew 7.0.17, gcloud-cli cask, `gke-gcloud-auth-plugin`, `1password`, `1password-cli`, `wechat-bin`, `kubectl`, `kubectx`, `mongodb-compass-bin` 1.53.2, `steam` (via Omarchy), `moomoo` (AUR), `elasticvue-bin` 2.0.0 (AUR), `mongosh-bin` 2.14.3 (AUR), `postgresql-libs` 18.6 (psql client), `valkey` 9.1.2 (redis-cli), `rust` 1.99.1 (rustc, cargo), `caligula` 0.5.0 (disk image writer), `wgcf`, `wireguard-tools`, `cloudflare-warp-bin`, Fireflies AppImage, plugins `costafot.markets` and `local.nightlight`.
 - **Removed:** see section A.
 - **Configured:** YouTube and WhatsApp web-app binds unbound, Chinese Simplified Pinyin input, natural scrolling, `SUPER + W` browser tab close, Fireflies push-to-talk keys, 1Password tiling, Fireflies minimized autostart, `alias k`, `alias ll`, kubectl completion, Kubernetes contexts for four clusters, Cloudflare WARP (Personal + Fireflies), night light tuner, Markets on the left bar.
 - **Tested:** `terragrunt run --non-interactive -- apply -auto-approve` and `terragrunt run -- output` against a scratch module, both through `tofu`.
