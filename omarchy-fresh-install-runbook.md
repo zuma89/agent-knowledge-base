@@ -194,6 +194,36 @@ npm -v                                    # 11.21.3 or later
 
 Check the latest release tag before pinning: `git ls-remote --tags --refs https://github.com/nvm-sh/nvm.git | tail -3`. The GitHub API returned 403 on the reference machine, so use `ls-remote`. `/usr/bin/node` from pacman stays on disk; nvm's `node` wins once `~/.bashrc` is loaded. Open a new terminal to confirm `which node` points under `~/.config/nvm`.
 
+### 1.7 ffstack CLI, plugin marketplace, and seed-ff
+
+`ffstack` is not on npm yet (pre-release). Install it from the `ff-skills` checkout. Its `cli/` folder has its own dependencies; `npm i -g .` installs them.
+
+```bash
+git clone git@github.com:firefliesai/ff-skills.git ~/Documents/Github/ff-skills
+cd ~/Documents/Github/ff-skills/ffstack/cli && npm i -g .
+ffstack version                                    # ffstack cli 0.1.0
+```
+
+Register the marketplace over SSH, then install the plugin. Both need the SSH agent from 6.4 in the same shell:
+
+```bash
+claude plugin marketplace add git@github.com:firefliesai/ff-skills.git
+claude plugin install ffstack@ff-skills --scope user
+```
+
+Turn on auto-update: in `~/.claude/settings.json`, add `"autoUpdate": true` under `extraKnownMarketplaces` → `ff-skills`. Then write the model table and check:
+
+```bash
+ffstack setup models --host claude-code --defaults
+ffstack doctor                                     # models and marketplace: ok
+```
+
+seed-ff installs from its repo clone, not npm. Its npm dependencies need the internal packages from the gotchas in Reference B. Do it after 6.4:
+
+```bash
+ffstack seed install
+```
+
 ---
 
 ## Phase 2. Shell setup (`~/.bashrc`)
@@ -452,6 +482,19 @@ cloudflare-manager status                                 # Active connection : 
 | moomoo | log in (`/opt/moomoo/Launch`, `moomoo.desktop`). Desktop client, not OpenD. |
 | Fireflies | start it from the launcher and sign in. It autostarts minimized afterwards. |
 
+### 6.4 GitHub SSH, npm packages, and seed-ff
+
+Load the SSH key into an agent in the same terminal you run `claude` and `ffstack` from. The agent lives only in that terminal, and a shell without it fails with `Permission denied (publickey)`. Enter the key passphrase when `ssh-add` asks; run it in a real terminal, not through a tool that has no TTY.
+
+```bash
+eval "$(ssh-agent -s)" && ssh-add ~/.ssh/id_ed25519
+ssh -T git@github.com                              # Hi <account>! You've successfully authenticated
+```
+
+The key must be registered on the GitHub account that is a member of `firefliesai`. Compare fingerprints: `ssh-keygen -lf ~/.ssh/id_ed25519.pub` against `gh api user/keys` (run with the account active). Switch `gh` to that account with `gh auth switch -h github.com -u <account>`.
+
+For npm and ghcr, the `gh` token needs `read:packages`: `gh auth refresh -h github.com -s read:packages`.
+
 ---
 
 ## Phase 7. Verification
@@ -533,6 +576,10 @@ Left on disk on purpose: `~/.config/superwhisper` and `~/.local/share/superwhisp
 - **`gke-gcloud-auth-plugin` must be on `PATH`** in every shell, or `kubens` fails with `gke-gcloud-auth-plugin not found` and shows no namespaces. Phase 2 handles it. A terminal opened before phase 2 needs `source ~/.bashrc` or a new terminal (see phase 2).
 - **Night light icon** showed "warm" at 6000 K. The plugin threshold is now below 6000 K.
 - **`pinyin` setup is runtime-only.** See the caveat in phase 1.5.
+- **Internal npm packages return 401 on download.** `@firefliesai/shared-libs.eslint-config`, `@firefliesai/shared-libs.oxlint-config` and `@firefliesai/load-env` have `internal` visibility on GitHub Packages. npm metadata loads (200) but the tarball returns `401 Unauthorized`. Repo pull access does not fix it, and neither does a PAT with `read:packages` from an account outside the enterprise. Admin fix: make the packages readable by the account (see D).
+- **Local workaround used for seed-ff.** Clone `firefliesai/shared-libs` and `firefliesai/load-env` into `~/Documents/Github`, build each (`npm install`, `npm run build`), then in `~/.ffstack/seed-ff` run `npm install --no-save <local path>` for each. Do not commit the change; `package.json` is untouched with `--no-save`. Local builds are not pinned to published versions.
+- **Clone private `firefliesai` repos over HTTPS when SSH is not loaded.** `gh repo clone` picks SSH and can fail. Use `git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' clone https://github.com/firefliesai/<repo>.git`.
+- **`~/.ffstack/models.json` can disappear** (seen after re-cloning seed-ff). `ffstack doctor` reports `no model table`. Fix: `ffstack setup models --host claude-code --defaults`.
 
 ### C. Files in this repo for a new machine
 
@@ -549,6 +596,8 @@ Not in the repo, regenerate on each machine: `~/wgcf/*` (keys), the Fireflies Ap
 - Docker volumes were not checked (the hook blocks `docker volume ls`). The Windows VM was never started, so none are expected.
 - Fireflies dictation is untested end to end. The app must be running for the keys to work.
 - Keep the kubectl completion block after the `brew shellenv` line in `~/.bashrc`.
+- Ask a `firefliesai` admin to make `@firefliesai/shared-libs.eslint-config`, `@firefliesai/shared-libs.oxlint-config` and `@firefliesai/load-env` readable by the account used on this machine, or add that account to the enterprise. Until then seed-ff uses the local workaround in B.
+- `@firefliesai/seed-ff` is not on npm. Revisit when it is published, then drop the repo-clone path in 1.7.
 
 ### E. History (reference machine, 29 November 2026)
 
