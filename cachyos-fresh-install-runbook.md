@@ -53,7 +53,7 @@ This runbook is executed by Claude Code, not by hand. You do a short bootstrap (
 - A step tagged **(unverified)** may be wrong. Check the result, and if it fails, report it instead of improvising.
 - Steps Claude cannot do (GUI-only settings, downloads that need a login) go in a final "needs you" list. Do not fake them.
 
-**Prerequisite:** CachyOS is installed and you are logged in to the desktop, with network up and your backup (`~/.ssh`, dotfiles) within reach. Put the Fireflies AppImage in `~/Downloads` first if you want phase 1.4 to run: there is no stable download URL, so Claude skips that step when the file is missing. Installer choices used: btrfs, LUKS on if the machine can be lost, systemd-boot or limine on UEFI, KDE Plasma. Secure Boot off. The installer step is destructive (it erases the target disk), so back up first.
+**Prerequisite:** CachyOS is installed and you are logged in to the desktop, with network up and your backup (`~/.ssh`, dotfiles) within reach. Put the Fireflies AppImage in `~/Downloads` (or the repo root, where `.gitignore` keeps it out of git) first if you want phase 1.4 to run: there is no stable download URL, so Claude skips that step when the file is missing. Installer choices used: btrfs, LUKS on if the machine can be lost, systemd-boot or limine on UEFI, KDE Plasma. Secure Boot off. The installer step is destructive (it erases the target disk), so back up first.
 
 **Install rule:** on CachyOS, install with `pacman` (official and CachyOS repos) first, then `paru` (AUR; ships with CachyOS, `yay` also works), then `brew`. Use a vendor tarball only when none of those has it. This keeps updates on `sudo pacman -Syu` / `paru -Syu` / `brew upgrade`. If `pacman -S` reports `target not found`, use `paru -S` for that package.
 
@@ -254,7 +254,7 @@ cqlsh --version                # expect cqlsh 6.2.2 or later
 
 ### 1.4 Fireflies desktop app (AppImage, not a package)
 
-No Linux package exists. The AppImage (`Fireflies-2.0.8-x64.prod.AppImage` was used) must already be in `~/Downloads` (phase B prerequisite). **If `ls ~/Downloads/Fireflies-*-x64.prod.AppImage` finds nothing, Claude skips 1.4, phase 4.4 and the Fireflies sign-in, and lists them under "needs you".** Otherwise run:
+No Linux package exists. The AppImage (`Fireflies-2.0.8-x64.prod.AppImage` was used) must already be in `~/Downloads` or the repo root (phase B prerequisite). **If `ls ~/Downloads/Fireflies-*-x64.prod.AppImage` finds nothing, Claude skips 1.4, phase 4.4 and the Fireflies sign-in, and lists them under "needs you".** Otherwise run:
 
 ```bash
 mkdir -p ~/Applications
