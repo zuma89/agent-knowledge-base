@@ -288,6 +288,10 @@ Always back up before editing (`cp file file.bak.$(date +%s)`), then `hyprctl re
 - Cloudflare manager: `o.bind("SUPER + ALT + C", "Cloudflare manager", "/home/hilaryho/.local/bin/cloudflare-manager-gui")`.
 - `SUPER + W` closes the browser **tab** in Chromium-based, Firefox-based and `brave-origin` windows (sends `CTRL + W`), and closes the window elsewhere. Implemented as `o.rebind("SUPER + W", "Close tab or window", close_browser_tab_or_window)`. Omarchy's default was "Close window". `SUPER + Q` still closes windows. Brave Origin has no browser tag from Omarchy, so the function matches its window class `brave-origin` directly. Omarchy's `browser.lua` tags Chromium-based and Firefox-based browsers, and this rule uses those tags.
 - Fireflies push-to-talk: `o.bind_hold("ALT + Alt_R", ...)` and `o.bind_hold("ALT + SPACE", ...)` call `~/.local/bin/fireflies-talk-keys --talk-start` and `--talk-stop`. The helper is the copy from phase 1.4. The Fireflies app must be running. Omarchy's own `ALT + SPACE` and Right Alt dictation binds only load when a dictation backend is installed. They conflict with these if one is reinstalled.
+- Claude Code on `SUPER + SHIFT + A`, replacing Omarchy's ChatGPT webapp bind. Opens `claude` in the default terminal. Claude Desktop (phase 1.1b) is not bound:
+  ```lua
+  o.rebind("SUPER + SHIFT + A", "Claude Code", { tui = "claude" })
+  ```
 - Unbind Omarchy's default YouTube and WhatsApp web app binds, because those apps are removed:
   ```lua
   hl.unbind("SUPER + SHIFT + Y")
