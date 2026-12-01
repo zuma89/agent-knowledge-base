@@ -51,12 +51,12 @@ phase1_cqlsh() {
 
 phase1_fireflies() {
   local src
-  src=$(ls "$HOME"/Downloads/Fireflies-*-x64.prod.AppImage 2>/dev/null | head -1)
+  src=$(ls "$HOME"/Downloads/Fireflies-*-x64.prod.AppImage "$KB"/Fireflies-*-x64.prod.AppImage 2>/dev/null | head -1)
   if [ -f "$HOME/Applications/Fireflies.AppImage" ]; then
     return 0
   fi
   if [ -z "$src" ]; then
-    needs "Fireflies AppImage not in ~/Downloads: download it, then re-run install.sh"
+    needs "Fireflies AppImage not in ~/Downloads or the repo root: download it, then re-run install.sh"
     return 0
   fi
   local work

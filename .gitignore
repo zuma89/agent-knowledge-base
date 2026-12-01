@@ -1,0 +1,2 @@
+# Large vendor binaries: keep local, never commit
+*.AppImage
