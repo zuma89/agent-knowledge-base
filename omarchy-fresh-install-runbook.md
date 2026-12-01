@@ -111,6 +111,18 @@ pacman -Q claude-desktop       # check: claude-desktop 6.28899.6-1 or later
 
 Sign in on first start (phase 6).
 
+### 1.1c Google Antigravity
+
+Google Antigravity desktop app and its CLI (`agy`), both from the Omarchy repo. Neither is on the AUR or in the official repos.
+
+```bash
+sudo pacman -S --needed antigravity antigravity-cli
+pacman -Q antigravity antigravity-cli      # expect antigravity 2.37.0-1, antigravity-cli 1.5.21-1 or later
+agy --version                              # expect 1.5.21 or later
+```
+
+Sign in on first start of the desktop app. `agy` runs in a terminal, so it needs no bind.
+
 ### 1.2 Linux Homebrew and gcloud
 
 The full gcloud CLI on Linux is the Homebrew cask. The AUR has only `google-cloud-cli-lite`, which lacks components.
