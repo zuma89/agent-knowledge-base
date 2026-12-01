@@ -197,6 +197,8 @@ EOF
 
 `kubens` needs the gcloud auth plugin on `PATH` in new shells, which the `export` line provides.
 
+**Shells opened before this block was added do not have the plugin on `PATH`.** `kubens` then prints nothing (`executable gke-gcloud-auth-plugin not found`). Fix: run `source ~/.bashrc`, or open a new terminal. Verify with `kubens | head -3`.
+
 **Known noise:** `source ~/.bashrc` prints `bash: hash: hashing disabled`. Cause: Omarchy's `default/bash/shell` runs `set +h`, and the `mise activate` hook calls `hash -r`. It exits 0 and is harmless. To silence it, define `hash() { :; }` in `~/.bashrc` after the Omarchy source lines. Do not edit `/usr/share/omarchy`.
 
 ---
@@ -510,7 +512,7 @@ Left on disk on purpose: `~/.config/superwhisper` and `~/.local/share/superwhisp
 - **WARP Terms of Service gate.** Without phase 3 step 3, `cloudflare-manager` shows `unknown` for Fireflies.
 - **`/usr/local/libexec` is missing on a fresh install.** Phase 3 creates it.
 - **Kubernetes context drift.** `get-credentials` switches the current context. Reset to staging after each fetch (phase 6.1).
-- **`gke-gcloud-auth-plugin` must be on `PATH`** in every shell, or `kubens` fails with `gke-gcloud-auth-plugin not found`. Phase 2 handles it.
+- **`gke-gcloud-auth-plugin` must be on `PATH`** in every shell, or `kubens` fails with `gke-gcloud-auth-plugin not found` and shows no namespaces. Phase 2 handles it. A terminal opened before phase 2 needs `source ~/.bashrc` or a new terminal (see phase 2).
 - **Night light icon** showed "warm" at 6000 K. The plugin threshold is now below 6000 K.
 - **`pinyin` setup is runtime-only.** See the caveat in phase 1.5.
 
