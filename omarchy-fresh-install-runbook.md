@@ -176,6 +176,24 @@ Switch input with **SUPER + I** (Omarchy default, `omarchy-input-method cycle`).
 
 Caveat: `omarchy setup input pinyin` writes the live fcitx5 profile (`~/.config/fcitx5/profile`). It does not update `/etc/omarchy/input-method`, which still says `INPUT_METHOD=none`. If the profile resets, rerun the command after login.
 
+
+### 1.6 nvm and Node.js LTS
+
+nvm manages Node versions per user under `~/.config/nvm`. The install script appends the nvm loader lines to `~/.bashrc`, after the phase 2 block.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | bash
+export NVM_DIR="$HOME/.config/nvm"
+. "$NVM_DIR/nvm.sh"
+nvm install --lts
+nvm alias default 'lts/*'
+nvm use --lts
+node -v                                   # v26.14.0 or later LTS
+npm -v                                    # 11.21.3 or later
+```
+
+Check the latest release tag before pinning: `git ls-remote --tags --refs https://github.com/nvm-sh/nvm.git | tail -3`. The GitHub API returned 403 on the reference machine, so use `ls-remote`. `/usr/bin/node` from pacman stays on disk; nvm's `node` wins once `~/.bashrc` is loaded. Open a new terminal to confirm `which node` points under `~/.config/nvm`.
+
 ---
 
 ## Phase 2. Shell setup (`~/.bashrc`)
