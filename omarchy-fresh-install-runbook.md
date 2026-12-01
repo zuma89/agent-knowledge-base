@@ -99,6 +99,18 @@ Vault notes: the package creates a `vault` system user and group (UID/GID 960) a
 
 Terragrunt uses `tofu` on `PATH` by default (`--tf-path` default, `$TG_TF_PATH` override), so no `terraform` binary is needed.
 
+
+### 1.1b Claude desktop
+
+Official Claude desktop app, from the Omarchy repo as `claude-desktop`. Omarchy's helper installs it with `omarchy-pkg-add` and then opens the app once.
+
+```bash
+omarchy install ai claude      # installs claude-desktop, then launches it
+pacman -Q claude-desktop       # check: claude-desktop 6.28899.6-1 or later
+```
+
+Sign in on first start (phase 6).
+
 ### 1.2 Linux Homebrew and gcloud
 
 The full gcloud CLI on Linux is the Homebrew cask. The AUR has only `google-cloud-cli-lite`, which lacks components.
