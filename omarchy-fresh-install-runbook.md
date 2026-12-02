@@ -576,6 +576,8 @@ Expected removals (each should find nothing):
 command -v superwhisper
 ls ~/.local/share/applications | grep -i -E 'youtube|whatsapp|windows'
 pacman -Q google-cloud-cli-lite
+pacman -Q chromium
+ls ~/.local/share/applications | grep -i -E '^X\.desktop'
 ```
 
 ---
@@ -589,6 +591,7 @@ pacman -Q google-cloud-cli-lite
 | `google-cloud-cli-lite` (pacman) and the tarball SDK `~/google-cloud-sdk` | `sudo pacman -Rns google-cloud-cli-lite`. The `.bashrc` lines for the tarball SDK were deleted and `~/.config/gcloud` was removed. Use the Homebrew cask (phase 1.2) instead. |
 | `superwhisper-bin` | `sudo pacman -Rns superwhisper-bin`, plus `omarchy plugin remove superwhisper-panel --yes`, plus removing `superwhisper.panel` from `shell.json` `tray`. Its runtime binds `CTRL + ALT + Space` (toggle) and `Escape` (cancel) were in no config, and `hyprctl reload` does not clear them. Remove with `hyprctl eval 'hl.unbind("CTRL + ALT + space")'` and `hyprctl eval 'hl.unbind("Escape")'`. They do not return after a Hyprland restart. |
 | Windows VM icon (`windows-vm.desktop`) | `rm ~/.local/share/applications/windows-vm.desktop`. The launcher came back once, so check it after updates. Its `omarchy-windows-vm` command is owned by the `omarchy` package and was left alone. The empty `~/.windows` and `~/Windows` directories were removed. |
+| `chromium` (pacman) | `sudo pacman -Rns chromium`. The default browser is Google Chrome (`google-chrome`), so nothing else depends on it. `~/.config/chromium` is left on disk. |
 | YouTube, WhatsApp, X web apps | `omarchy webapp remove YouTube`, `... WhatsApp`, `... X`. To add one again: `omarchy webapp install <name> <url> <icon>`. |
 | Stonks plugin (`grvc.stonks`) | `omarchy plugin remove grvc.stonks --yes` |
 | Electron build caches | delete `~/.cache/yay/electron37` and `~/.cache/yay/mongodb-compass` |
