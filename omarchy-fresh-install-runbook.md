@@ -123,6 +123,17 @@ agy --version                              # expect 1.5.21 or later
 
 Sign in on first start of the desktop app. `agy` runs in a terminal, so it needs no bind.
 
+### 1.1d OpenMausBot
+
+Local-first chat app for running a team of AI agents. Install the prebuilt AUR package (`-bin`, no source build). Project: https://github.com/milind-soni/OpenMausBot
+
+```bash
+yay -S --needed openmausbot-bin
+pacman -Q openmausbot-bin                  # expect 0.1.192-1 or later
+```
+
+Gotcha: an earlier npm global install (`npm i -g openmausbot`, under the mise Node) puts a second `openmausbot` on `PATH` ahead of the AUR binary. Check with `npm ls -g --depth=0 | grep -i maus` and remove it with `npm uninstall -g openmausbot` before relying on the AUR version.
+
 ### 1.2 Linux Homebrew and gcloud
 
 The full gcloud CLI on Linux is the Homebrew cask. The AUR has only `google-cloud-cli-lite`, which lacks components.
