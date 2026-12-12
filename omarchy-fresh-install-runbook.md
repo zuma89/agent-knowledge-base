@@ -135,25 +135,19 @@ pacman -Q openmausbot-bin                  # expect 0.1.192-1 or later
 
 Gotcha: an earlier npm global install (`npm i -g openmausbot`, under the mise Node) puts a second `openmausbot` on `PATH` ahead of the AUR binary. Check with `npm ls -g --depth=0 | grep -i maus` and remove it with `npm uninstall -g openmausbot` before relying on the AUR version.
 
-### 1.2 Linux Homebrew and gcloud
+### 1.2 gcloud CLI and gke-gcloud-auth-plugin
 
-The full gcloud CLI on Linux is the Homebrew cask. The AUR has only `google-cloud-cli-lite`, which lacks components.
+Install both from the official `extra` repo with pacman. Do not use the Homebrew cask (it was removed) or the AUR `google-cloud-cli-lite` (it lacks components). Both packages land in `/usr/bin`, so no `PATH` change is needed.
 
 ```bash
-NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
-brew doctor
-brew install --cask gcloud-cli
-
-# gke-gcloud-auth-plugin lives in the SDK bin directory, which must be on PATH
-export PATH="/home/linuxbrew/.linuxbrew/share/google-cloud-sdk/bin:$PATH"
-gcloud components install gke-gcloud-auth-plugin --quiet
-command -v gke-gcloud-auth-plugin
+sudo pacman -S --needed google-cloud-cli gke-gcloud-auth-plugin
+command -v gcloud gke-gcloud-auth-plugin       # /usr/bin/gcloud, /usr/bin/gke-gcloud-auth-plugin
+gcloud --version | head -1
 ```
 
-The permanent `~/.bashrc` lines for these come in phase 2. The `export`/`eval` above only cover the current shell.
+Do not create `~/.local/bin` symlinks to the SDK. A stale one shadows `/usr/bin` and breaks `kubens` after an upgrade.
 
-Homebrew suggests `sudo pacman -S base-devel` for source builds. Not needed so far.
+Homebrew is still installed for other tools, but gcloud does not depend on it.
 
 ### 1.3 CQL shell (ScyllaDB / Cassandra)
 
@@ -264,14 +258,13 @@ ffstack seed install
 
 ## Phase 2. Shell setup (`~/.bashrc`)
 
-Append this block once, after the Omarchy `source` lines. Order matters: `brew shellenv` first, then the gcloud `PATH`, then the kubectl completion.
+Append this block once, after the Omarchy `source` lines. Order matters: `brew shellenv` first, then the kubectl completion.
 
 ```bash
 cat >> ~/.bashrc <<'EOF'
 
 # --- fresh-install additions ---
 eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
-export PATH="/home/linuxbrew/.linuxbrew/share/google-cloud-sdk/bin:$PATH"
 alias k='kubectl'
 alias ll='ls -la'                      # all files incl. hidden, long format
 source <(kubectl completion bash)
@@ -279,9 +272,7 @@ complete -o default -F __start_kubectl k
 EOF
 ```
 
-`kubens` needs the gcloud auth plugin on `PATH` in new shells, which the `export` line provides.
-
-**Shells opened before this block was added do not have the plugin on `PATH`.** `kubens` then prints nothing (`executable gke-gcloud-auth-plugin not found`). Fix: run `source ~/.bashrc`, or open a new terminal. Verify with `kubens | head -3`.
+`kubens` needs `gke-gcloud-auth-plugin`, which phase 1.2 puts in `/usr/bin`, so no `PATH` line is needed. If `kubens` prints `executable gke-gcloud-auth-plugin not found`, the plugin package is missing: `sudo pacman -S gke-gcloud-auth-plugin`. Verify with `kubens | head -3`.
 
 **Known noise:** `source ~/.bashrc` prints `bash: hash: hashing disabled`. Cause: Omarchy's `default/bash/shell` runs `set +h`, and the `mise activate` hook calls `hash -r`. It exits 0 and is harmless. To silence it, define `hash() { :; }` in `~/.bashrc` after the Omarchy source lines. Do not edit `/usr/share/omarchy`.
 
@@ -543,7 +534,7 @@ For npm and ghcr, the `gh` token needs `read:packages`: `gh auth refresh -h gith
 ```bash
 # packages
 pacman -Q 1password 1password-cli wechat-bin kubectl kubectx mongodb-compass-bin steam wgcf wireguard-tools cloudflare-warp-bin moomoo elasticvue-bin mongosh-bin 2>&1
-brew list --cask gcloud-cli
+pacman -Q google-cloud-cli gke-gcloud-auth-plugin
 command -v gcloud gke-gcloud-auth-plugin kubectl kubens op cqlsh tofu terragrunt vault mongosh psql redis-cli rustc cargo caligula
 cqlsh --version
 mongosh --version                               # 2.14.3 or later
@@ -602,6 +593,7 @@ ls ~/.local/share/applications | grep -i -E '^X\.desktop'
 | Item | How it was removed |
 |---|---|
 | `google-cloud-cli-lite` (pacman) and the tarball SDK `~/google-cloud-sdk` | `sudo pacman -Rns google-cloud-cli-lite`. The `.bashrc` lines for the tarball SDK were deleted and `~/.config/gcloud` was removed. Use the Homebrew cask (phase 1.2) instead. |
+| Homebrew `gcloud-cli` cask and its `~/.local/bin` symlinks (`gcloud`, `gke-gcloud-auth-plugin`) | `brew uninstall --cask gcloud-cli`, then `rm ~/.local/bin/gcloud ~/.local/bin/gke-gcloud-auth-plugin`, then `rm -rf /home/linuxbrew/.linuxbrew/share/google-cloud-sdk`. Replaced by pacman `google-cloud-cli` and `gke-gcloud-auth-plugin` (phase 1.2). The gcloud `PATH` line was removed from `~/.bashrc`. `~/.config/gcloud` (login and config) was kept. |
 | `superwhisper-bin` | `sudo pacman -Rns superwhisper-bin`, plus `omarchy plugin remove superwhisper-panel --yes`, plus removing `superwhisper.panel` from `shell.json` `tray`. Its runtime binds `CTRL + ALT + Space` (toggle) and `Escape` (cancel) were in no config, and `hyprctl reload` does not clear them. Remove with `hyprctl eval 'hl.unbind("CTRL + ALT + space")'` and `hyprctl eval 'hl.unbind("Escape")'`. They do not return after a Hyprland restart. |
 | Windows VM icon (`windows-vm.desktop`) | `rm ~/.local/share/applications/windows-vm.desktop`. The launcher came back once, so check it after updates. Its `omarchy-windows-vm` command is owned by the `omarchy` package and was left alone. The empty `~/.windows` and `~/Windows` directories were removed. |
 | `chromium` (pacman) | `sudo pacman -Rns chromium`. The default browser is Google Chrome (`google-chrome`), so nothing else depends on it. `~/.config/chromium` is left on disk. |
@@ -617,7 +609,7 @@ Left on disk on purpose: `~/.config/superwhisper` and `~/.local/share/superwhisp
 - **WARP Terms of Service gate.** Without phase 3 step 3, `cloudflare-manager` shows `unknown` for Fireflies.
 - **`/usr/local/libexec` is missing on a fresh install.** Phase 3 creates it.
 - **Kubernetes context drift.** `get-credentials` switches the current context. Reset to staging after each fetch (phase 6.1).
-- **`gke-gcloud-auth-plugin` must be on `PATH`** in every shell, or `kubens` fails with `gke-gcloud-auth-plugin not found` and shows no namespaces. Phase 2 handles it. A terminal opened before phase 2 needs `source ~/.bashrc` or a new terminal (see phase 2).
+- **`gke-gcloud-auth-plugin` must be installed** (`/usr/bin`, phase 1.2), or `kubens` fails with `gke-gcloud-auth-plugin not found` and shows no namespaces.
 - **`kubens` fails only on production.** `i/o timeout` against `136.113.252.61` means production is unreachable from this network, not a broken install. Switch to staging (`kubectl config use-context fireflies-ai-staging`) and see phase 6.1 warnings.
 - **Night light icon** showed "warm" at 6000 K. The plugin threshold is now below 6000 K.
 - **`pinyin` setup is runtime-only.** See the caveat in phase 1.5.
@@ -646,7 +638,7 @@ Not in the repo, regenerate on each machine: `~/wgcf/*` (keys), the Fireflies Ap
 
 ### E. History (reference machine, 29 November 2026)
 
-- **Installed:** `vault` 2.1.1, `opentofu` 1.13.1, `terragrunt` 1.1.6, `cqlsh` 6.2.2 (uv), Linux Homebrew 7.0.17, gcloud-cli cask, `gke-gcloud-auth-plugin`, `1password`, `1password-cli`, `wechat-bin`, `kubectl`, `kubectx`, `mongodb-compass-bin` 1.53.2, `steam` (via Omarchy), `moomoo` (AUR), `elasticvue-bin` 2.0.0 (AUR), `mongosh-bin` 2.14.3 (AUR), `postgresql-libs` 18.6 (psql client), `valkey` 9.1.2 (redis-cli), `rust` 1.99.1 (rustc, cargo), `caligula` 0.5.0 (disk image writer), `wgcf`, `wireguard-tools`, `cloudflare-warp-bin`, Fireflies AppImage, plugins `costafot.markets` and `local.nightlight`.
+- **Installed:** `vault` 2.1.1, `opentofu` 1.13.1, `terragrunt` 1.1.6, `cqlsh` 6.2.2 (uv), Linux Homebrew 7.0.17, `google-cloud-cli` and `gke-gcloud-auth-plugin` (pacman, extra), `1password`, `1password-cli`, `wechat-bin`, `kubectl`, `kubectx`, `mongodb-compass-bin` 1.53.2, `steam` (via Omarchy), `moomoo` (AUR), `elasticvue-bin` 2.0.0 (AUR), `mongosh-bin` 2.14.3 (AUR), `postgresql-libs` 18.6 (psql client), `valkey` 9.1.2 (redis-cli), `rust` 1.99.1 (rustc, cargo), `caligula` 0.5.0 (disk image writer), `wgcf`, `wireguard-tools`, `cloudflare-warp-bin`, Fireflies AppImage, plugins `costafot.markets` and `local.nightlight`.
 - **Removed:** see section A.
 - **Configured:** YouTube and WhatsApp web-app binds unbound, Chinese Simplified Pinyin input, natural scrolling, `SUPER + W` browser tab close, Fireflies push-to-talk keys, 1Password tiling, Fireflies minimized autostart, `alias k`, `alias ll`, kubectl completion, Kubernetes contexts for four clusters, Cloudflare WARP (Personal + Fireflies), night light tuner, Markets on the left bar.
 - **Tested:** `terragrunt run --non-interactive -- apply -auto-approve` and `terragrunt run -- output` against a scratch module, both through `tofu`.
