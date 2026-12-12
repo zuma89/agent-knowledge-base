@@ -467,7 +467,8 @@ Fetch credentials and rename the contexts. Run the whole block; the last line re
 gcloud container clusters get-credentials staging --region us-central1 --project staging-fireflies
 kubectl config rename-context gke_staging-fireflies_us-central1_staging fireflies-ai-staging
 
-gcloud container clusters get-credentials production --region us-central1 --project fireflies-ai
+# production uses the DNS endpoint: the IP endpoint is blocked from this network (see warnings)
+gcloud container clusters get-credentials production --region us-central1 --project fireflies-ai --dns-endpoint
 kubectl config rename-context gke_fireflies-ai_us-central1_production fireflies-ai-production
 
 gcloud container clusters get-credentials monitoring --region us-central1 --project k8s-monitor-lifecycle
@@ -483,7 +484,7 @@ Warnings:
 
 - `get-credentials` changes the current context. Once it left production current, and the next `kubens` call timed out against it. Check `kubectl config current-context` before any command.
 - `fireflies-ai-staging` is a 98-node cluster.
-- Production API times out, staging works. `kubens` on `fireflies-ai-production` fails with `i/o timeout` against `136.113.252.61`. Staging (`34.58.236.231`) and monitoring (`104.198.21.117`) answer. The Fireflies WARP profile is in include mode for `10.0.0.0/8`, `172.64.128.0/20`, and `2606:4700:cf1::/48` only, so the production IP goes out directly and is blocked. Fix: use staging, or reach production from a network the cluster allows. Check with `curl -sk -o /dev/null -w '%{http_code}\n' https://136.113.252.61/healthz`.
+- Production must use `--dns-endpoint`. The IP endpoint (`136.113.252.61`) times out from this network: the Fireflies WARP profile is in include mode for `10.0.0.0/8`, `172.64.128.0/20`, and `2606:4700:cf1::/48` only, so the production IP goes out directly and is blocked. The DNS endpoint (`https://gke-65c29033cc5d48029ae1c28de1e338be9661-964235282027.us-central1.gke.goog`) answers. Re-fetch an existing production context: delete the `fireflies-ai-production` context, its cluster and user entries (`gke_fireflies-ai_us-central1_production`), then run the production steps above. Staging (`34.58.236.231`) and monitoring (`104.198.21.117`) still answer on the IP endpoint.
 
 ### 6.2 Cloudflare WARP for Fireflies
 
@@ -610,7 +611,7 @@ Left on disk on purpose: `~/.config/superwhisper` and `~/.local/share/superwhisp
 - **`/usr/local/libexec` is missing on a fresh install.** Phase 3 creates it.
 - **Kubernetes context drift.** `get-credentials` switches the current context. Reset to staging after each fetch (phase 6.1).
 - **`gke-gcloud-auth-plugin` must be installed** (`/usr/bin`, phase 1.2), or `kubens` fails with `gke-gcloud-auth-plugin not found` and shows no namespaces.
-- **`kubens` fails only on production.** `i/o timeout` against `136.113.252.61` means production is unreachable from this network, not a broken install. Switch to staging (`kubectl config use-context fireflies-ai-staging`) and see phase 6.1 warnings.
+- **Production needs `--dns-endpoint`.** An `i/o timeout` against `136.113.252.61` means the IP endpoint is blocked from this network, not a broken install. Re-fetch production with `--dns-endpoint` (phase 6.1 warnings).
 - **Night light icon** showed "warm" at 6000 K. The plugin threshold is now below 6000 K.
 - **`pinyin` setup is runtime-only.** See the caveat in phase 1.5.
 - **Internal npm packages return 401 on download.** `@firefliesai/shared-libs.eslint-config`, `@firefliesai/shared-libs.oxlint-config` and `@firefliesai/load-env` have `internal` visibility on GitHub Packages. npm metadata loads (200) but the tarball returns `401 Unauthorized`. Repo pull access does not fix it, and neither does a PAT with `read:packages` from an account outside the enterprise. Admin fix: make the packages readable by the account (see D).
