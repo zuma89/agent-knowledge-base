@@ -1,0 +1,310 @@
+#!/usr/bin/env bash
+# ubuntu-extras-update: brings every app without a vendor apt repo under `apt update && apt upgrade`.
+#
+#   ubuntu-extras-update repo [--force]   (root) refresh the local apt repo in $REPO:
+#       vendor .debs that have no apt repo are downloaded when a new version is out, and
+#       tarballs / single binaries are wrapped into .debs. `apt upgrade` then upgrades them.
+#   ubuntu-extras-update user [--force]   (root, via sudo) update the invoking user's own
+#       toolchains: nvm Node LTS, rustup, uv tools, self-updating AI CLIs, Superwhisper, Oh My Zsh.
+#   ubuntu-extras-update status           list the local packages and their versions
+#
+# Run automatically by /etc/apt/apt.conf.d/99ubuntu-extras:
+#   APT::Update::Pre-Invoke            -> repo   (before apt reads the package lists)
+#   APT::Update::Post-Invoke-Success   -> user   (only for `sudo apt update`, never the apt timer)
+# Settings: /etc/ubuntu-extras.conf (EXTRAS, USER_UPDATES, MIN_INTERVAL_MIN).
+set -uo pipefail
+
+REPO=/var/lib/ubuntu-extras/repo
+STATE=/var/lib/ubuntu-extras/state
+CONF=/etc/ubuntu-extras.conf
+EXTRAS="antigravity mongodb-compass elasticvue openmausbot moomoo wechat go terragrunt wgcf caligula starship nerd-fonts k3d"
+USER_UPDATES=1
+MIN_INTERVAL_MIN=60
+# shellcheck source=/dev/null
+[ -r "$CONF" ] && . "$CONF"
+ARCH=$(dpkg --print-architecture)
+
+say()  { printf 'ubuntu-extras: %s\n' "$*"; }
+warn() { printf 'ubuntu-extras: warning: %s\n' "$*" >&2; }
+has()  { [[ " $EXTRAS " == *" $1 "* ]]; }
+fetch() { curl -fsSL --retry 3 --retry-all-errors --retry-delay 2 --connect-timeout 20 -o "$2.part" "$1" && mv -f "$2.part" "$2"; }
+gh_tag() { curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest" | sed 's#.*/tag/##'; }
+
+# due <name> <minutes>: true if <name> has not run in <minutes> (or --force).
+due() {
+  [ "$FORCE" = 1 ] && return 0
+  local f="$STATE/$1.stamp"
+  [ ! -f "$f" ] || [ -n "$(find "$f" -mmin +"$2" 2>/dev/null)" ]
+}
+stamp() { touch "$STATE/$1.stamp"; }
+
+# have_ver <package> <upstream-version>: the repo already holds that release. The .deb's own
+# Version can differ from the upstream one (build suffixes), so put_deb records the upstream one.
+have_ver() {
+  compgen -G "$REPO/${1}_*.deb" >/dev/null || return 1
+  compgen -G "$REPO/${1}_${2}_*.deb" >/dev/null || [ "$(cat "$STATE/$1.upstream" 2>/dev/null)" = "$2" ]
+}
+
+# put_deb <package> <file> [upstream-version]: add to the repo, drop older versions of the package.
+put_deb() {
+  local pkg=$1 file=$2 up=${3:-} ver name
+  ver=$(dpkg-deb -f "$file" Version) || return 1
+  name="${pkg}_${ver}_$(dpkg-deb -f "$file" Architecture).deb"
+  find "$REPO" -maxdepth 1 -name "${pkg}_*.deb" ! -name "$name" -delete
+  install -m 644 "$file" "$REPO/$name" || return 1
+  if [ -n "$up" ]; then echo "$up" >"$STATE/$pkg.upstream"; else rm -f "$STATE/$pkg.upstream"; fi
+  say "$pkg $ver ready"
+}
+
+# vendor_deb <package> <url> <version>: a vendor .deb at a versioned URL.
+vendor_deb() {
+  local pkg=$1 url=$2 ver=$3 tmp
+  [ -n "$ver" ] || { warn "$pkg: could not read the latest version"; return 1; }
+  have_ver "$pkg" "$ver" && return 0
+  tmp=$(mktemp -d)
+  fetch "$url" "$tmp/p.deb" && put_deb "$pkg" "$tmp/p.deb" "$ver"
+  local rc=$?; rm -rf "$tmp"; return $rc
+}
+
+# build_deb <package> <version> <root-dir> <description> [extra control lines]
+build_deb() {
+  local pkg=$1 ver=$2 root=$3 desc=$4 extra=${5:-} out
+  mkdir -p "$root/DEBIAN"
+  {
+    echo "Package: $pkg"
+    echo "Version: $ver"
+    echo "Architecture: $ARCH"
+    echo "Maintainer: ubuntu-extras-update <root@localhost>"
+    echo "Section: misc"
+    echo "Priority: optional"
+    [ -n "$extra" ] && printf '%s\n' "$extra"
+    echo "Description: $desc"
+    echo " Packaged locally by ubuntu-extras-update from the upstream release."
+  } >"$root/DEBIAN/control"
+  out=$(mktemp --suffix=.deb)
+  dpkg-deb --build --root-owner-group -Zxz "$root" "$out" >/dev/null && put_deb "$pkg" "$out"
+  local rc=$?; rm -f "$out"; return $rc
+}
+
+# bin_deb <package> <version> <url> <binary-name> <description>: one static binary in /usr/bin.
+bin_deb() {
+  local pkg=$1 ver=$2 url=$3 bin=$4 desc=$5 tmp
+  [ -n "$ver" ] || { warn "$pkg: could not read the latest version"; return 1; }
+  have_ver "$pkg" "$ver" && return 0
+  tmp=$(mktemp -d)
+  mkdir -p "$tmp/root/usr/bin"
+  fetch "$url" "$tmp/root/usr/bin/$bin" && chmod 755 "$tmp/root/usr/bin/$bin" &&
+    build_deb "$pkg" "$ver" "$tmp/root" "$desc" "Provides: $bin
+Conflicts: $bin
+Replaces: $bin"
+  local rc=$?; rm -rf "$tmp"; return $rc
+}
+
+# ---------- one function per app ----------
+x_antigravity() {
+  local base ver
+  base=$(curl -fsSL https://antigravity.google/download/linux |
+         grep -oE 'https://storage\.googleapis\.com/antigravity-public/antigravity-hub/[0-9.]+-[0-9]+/linux-x64/' | head -1)
+  ver=${base%/linux-x64/}; ver=${ver##*/}; ver=${ver%%-*}
+  vendor_deb antigravity "${base}Antigravity.deb" "$ver"
+}
+x_mongodb-compass() {
+  local v; v=$(gh_tag mongodb-js/compass); v=${v#v}
+  vendor_deb mongodb-compass "https://downloads.mongodb.com/compass/mongodb-compass_${v}_amd64.deb" "$v"
+}
+x_elasticvue() {
+  local v; v=$(gh_tag cars10/elasticvue); v=${v#v}
+  vendor_deb elasticvue "https://github.com/cars10/elasticvue/releases/download/v${v}/elasticvue_${v}_amd64.deb" "$v"
+}
+x_openmausbot() {
+  local v; v=$(gh_tag milind-soni/OpenMausBot); v=${v#v}
+  vendor_deb openmausbot "https://github.com/milind-soni/OpenMausBot/releases/download/v${v}/OpenMausBot-${v}-amd64.deb" "$v"
+}
+x_moomoo() {
+  local f v
+  f=$(curl -fsSL -A 'Mozilla/5.0' https://www.moomoo.com/download/linux |
+      grep -oE 'moomoo_desktop_[0-9.]+_amd64\.deb' | sort -uV | tail -1)
+  v=${f#moomoo_desktop_}; v=${v%_amd64.deb}
+  vendor_deb moomoo "https://softwaredownload.futustatic.com/$f" "$v"
+}
+x_wechat() {
+  # Unversioned URL: re-download only when its ETag/Last-Modified changes.
+  local url=https://dldir1v6.qq.com/weixin/Universal/Linux/WeChatLinux_x86_64.deb tag tmp
+  tag=$(curl -fsSI "$url" | tr -d '\r' | grep -iE '^(etag|last-modified):' | sort | md5sum | cut -c1-16)
+  if [ -n "$tag" ] && [ "$(cat "$STATE/wechat.tag" 2>/dev/null)" = "$tag" ] && compgen -G "$REPO/wechat_*.deb" >/dev/null; then
+    return 0
+  fi
+  tmp=$(mktemp -d)
+  fetch "$url" "$tmp/p.deb" && put_deb wechat "$tmp/p.deb" && echo "$tag" >"$STATE/wechat.tag"
+  local rc=$?; rm -rf "$tmp"; return $rc
+}
+x_cursor() {
+  local url=https://api2.cursor.sh/updates/download/golden/linux-x64-deb/cursor/latest tmp
+  tmp=$(mktemp -d)
+  fetch "$url" "$tmp/p.deb" || { rm -rf "$tmp"; return 1; }
+  have_ver cursor "$(dpkg-deb -f "$tmp/p.deb" Version)" || put_deb cursor "$tmp/p.deb"
+  rm -rf "$tmp"
+}
+x_go() {
+  # Official go.dev tarball (checksum from go.dev), packaged into /usr/lib/go-official.
+  local meta ver sum tmp
+  meta=$(curl -fsSL 'https://go.dev/dl/?mode=json') || return 1
+  read -r ver sum < <(python3 -c 'import json,sys; d=json.load(sys.stdin)[0]
+f=[f for f in d["files"] if f["os"]=="linux" and f["arch"]==sys.argv[1] and f["kind"]=="archive"][0]
+print(d["version"], f["sha256"])' "$ARCH" <<<"$meta") || return 1
+  have_ver go-official "${ver#go}" && return 0
+  tmp=$(mktemp -d)
+  fetch "https://go.dev/dl/$ver.linux-$ARCH.tar.gz" "$tmp/go.tgz" &&
+    echo "$sum  $tmp/go.tgz" | sha256sum -c --quiet - || { rm -rf "$tmp"; return 1; }
+  mkdir -p "$tmp/root/usr/lib" "$tmp/root/usr/bin"
+  tar -C "$tmp/root/usr/lib" -xzf "$tmp/go.tgz" && mv "$tmp/root/usr/lib/go" "$tmp/root/usr/lib/go-official"
+  ln -s ../lib/go-official/bin/go "$tmp/root/usr/bin/go"
+  ln -s ../lib/go-official/bin/gofmt "$tmp/root/usr/bin/gofmt"
+  build_deb go-official "${ver#go}" "$tmp/root" "Go programming language (official go.dev release)" \
+    "Conflicts: golang-go
+Replaces: golang-go"
+  local rc=$?; rm -rf "$tmp"; return $rc
+}
+x_terragrunt() {
+  local v; v=$(gh_tag gruntwork-io/terragrunt)
+  bin_deb terragrunt-bin "${v#v}" "https://github.com/gruntwork-io/terragrunt/releases/download/$v/terragrunt_linux_amd64" terragrunt "Terragrunt (upstream release binary)"
+}
+x_wgcf() {
+  local v; v=$(gh_tag ViRb3/wgcf)
+  bin_deb wgcf-bin "${v#v}" "https://github.com/ViRb3/wgcf/releases/download/$v/wgcf_${v#v}_linux_amd64" wgcf "wgcf, Cloudflare WARP WireGuard profile generator (upstream binary)"
+}
+x_k3d() {
+  local v; v=$(gh_tag k3d-io/k3d)
+  bin_deb k3d-bin "${v#v}" "https://github.com/k3d-io/k3d/releases/download/$v/k3d-linux-$ARCH" k3d "k3d, k3s clusters in Docker (upstream binary)"
+}
+x_caligula() {
+  local v; v=$(gh_tag ifd3f/caligula)
+  bin_deb caligula-bin "${v#v}" "https://github.com/ifd3f/caligula/releases/download/$v/caligula-x86_64-linux" caligula "caligula, TUI disk image writer (upstream binary)"
+}
+x_starship() {
+  local v tmp; v=$(gh_tag starship/starship)
+  [ -n "$v" ] || return 1
+  have_ver starship-bin "${v#v}" && return 0
+  tmp=$(mktemp -d); mkdir -p "$tmp/root/usr/bin"
+  fetch "https://github.com/starship/starship/releases/download/$v/starship-x86_64-unknown-linux-gnu.tar.gz" "$tmp/s.tgz" &&
+    tar -C "$tmp/root/usr/bin" -xzf "$tmp/s.tgz" starship &&
+    build_deb starship-bin "${v#v}" "$tmp/root" "Starship cross-shell prompt (upstream release)" "Provides: starship
+Conflicts: starship
+Replaces: starship"
+  local rc=$?; rm -rf "$tmp"; return $rc
+}
+x_nerd-fonts() {
+  # JetBrainsMono (Omarchy's font), FiraCode and Meslo Nerd Fonts, system-wide.
+  local v tmp f; v=$(gh_tag ryanoasis/nerd-fonts)
+  [ -n "$v" ] || return 1
+  have_ver fonts-nerd-local "${v#v}" && return 0
+  tmp=$(mktemp -d)
+  for f in JetBrainsMono FiraCode Meslo; do
+    mkdir -p "$tmp/root/usr/share/fonts/truetype/nerd-fonts/$f"
+    fetch "https://github.com/ryanoasis/nerd-fonts/releases/download/$v/$f.tar.xz" "$tmp/$f.tar.xz" &&
+      tar -C "$tmp/root/usr/share/fonts/truetype/nerd-fonts/$f" -xJf "$tmp/$f.tar.xz" --wildcards '*.ttf' ||
+      { rm -rf "$tmp"; return 1; }
+  done
+  build_deb fonts-nerd-local "${v#v}" "$tmp/root" "Nerd Fonts: JetBrainsMono, FiraCode, Meslo" "Depends: fontconfig"
+  local rc=$?; rm -rf "$tmp"; return $rc
+}
+
+cmd_repo() {
+  [ "$(id -u)" -eq 0 ] || { echo "repo needs root" >&2; return 1; }
+  install -d -m 755 "$REPO" "$STATE"
+  [ -f "$REPO/Packages" ] || : >"$REPO/Packages"
+  due repo "$MIN_INTERVAL_MIN" || return 0
+  say "checking upstream releases"
+  local x pids=() name rc=0 logdir
+  logdir=$(mktemp -d)
+  for x in $EXTRAS; do
+    declare -F "x_$x" >/dev/null || { warn "unknown item: $x"; continue; }
+    ( "x_$x" ) >"$logdir/$x.log" 2>&1 &
+    pids+=("$!:$x")
+  done
+  for x in "${pids[@]}"; do
+    name=${x#*:}
+    if ! wait "${x%%:*}"; then warn "$name: update check failed"; tail -n 3 "$logdir/$name.log" >&2; rc=1; fi
+    grep '^ubuntu-extras:' "$logdir/$name.log" || true
+  done
+  rm -rf "$logdir"
+  # Packages plus a Release file (no "missing Release" warning from apt; the source is Trusted).
+  (cd "$REPO" && apt-ftparchive packages . >Packages.tmp 2>/dev/null && mv -f Packages.tmp Packages &&
+    apt-ftparchive -o APT::FTPArchive::Release::Origin=ubuntu-extras \
+      -o APT::FTPArchive::Release::Label=ubuntu-extras release . >../Release.tmp && mv -f ../Release.tmp Release) || rc=1
+  [ "$rc" -eq 0 ] && stamp repo
+  return $rc
+}
+
+# ---------- per-user toolchains (run as the sudo user) ----------
+user_script() {
+  cat <<'EOS'
+set -u
+export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$HOME/.opencode/bin:$HOME/.grok/bin:$PATH"
+say() { printf 'ubuntu-extras (%s): %s\n' "$USER" "$*"; }
+export NVM_DIR="$HOME/.nvm"
+if [ -s "$NVM_DIR/nvm.sh" ]; then
+  . "$NVM_DIR/nvm.sh"
+  lts=$(nvm version-remote --lts 2>/dev/null); cur=$(nvm version default 2>/dev/null)
+  if [ -n "$lts" ] && [ "$lts" != "$cur" ]; then
+    say "Node $cur -> $lts"
+    nvm install --lts --latest-npm --reinstall-packages-from=default >/dev/null && nvm alias default 'lts/*' >/dev/null
+  fi
+  command -v gemini >/dev/null 2>&1 && npm update -g @google/gemini-cli >/dev/null 2>&1
+fi
+[ -x "$HOME/.cargo/bin/rustup" ] && rustup update stable 2>&1 | grep -E 'updated|installed' | sed 's/^/ubuntu-extras: rust: /'
+if command -v uv >/dev/null 2>&1; then uv self update -q 2>/dev/null; uv tool upgrade --all -q 2>/dev/null; fi
+command -v grok >/dev/null 2>&1 && grok update >/dev/null 2>&1 && say "grok checked"
+command -v opencode >/dev/null 2>&1 && opencode upgrade >/dev/null 2>&1 && say "opencode checked"
+if command -v copilot >/dev/null 2>&1; then
+  latest=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/github/copilot-cli/releases/latest | sed 's#.*/tag/v##')
+  case "$(copilot --version 2>/dev/null)" in *"$latest"*) ;; *)
+    [ -n "$latest" ] && curl -fsSL https://gh.io/copilot-install | PREFIX="$HOME/.local" bash >/dev/null 2>&1 && say "copilot -> $latest" ;;
+  esac
+fi
+# Superwhisper also updates itself (superwhisper-update.timer, every 6 h); this applies one now.
+if [ -x "$HOME/.local/bin/superwhisper" ] && [ -n "${XDG_RUNTIME_DIR:-}" ]; then
+  timeout 300 "$HOME/.local/bin/superwhisper" update apply >/dev/null 2>&1 && say "superwhisper checked"
+fi
+# agy and codex update themselves in the background.
+if [ -d "$HOME/.oh-my-zsh/.git" ]; then
+  git -C "$HOME/.oh-my-zsh" pull -q --ff-only 2>/dev/null
+  d="$HOME/.oh-my-zsh/custom/themes/dracula-src"; [ -d "$d/.git" ] && git -C "$d" pull -q --ff-only 2>/dev/null
+fi
+EOS
+}
+
+cmd_user() {
+  local u=${SUDO_USER:-}
+  [ "$USER_UPDATES" = 1 ] || return 0
+  [ -z "${UBUNTU_EXTRAS_NO_USER:-}" ] || return 0   # set by install.sh while it installs them
+  # Only for an interactive `sudo apt update`: the apt timer and unattended-upgrades have no SUDO_USER.
+  [ "$(id -u)" -eq 0 ] && [ -n "$u" ] && [ "$u" != root ] || return 0
+  install -d -m 755 "$STATE"
+  due "user-$u" "$MIN_INTERVAL_MIN" || return 0
+  say "updating $u's toolchains (nvm Node, rustup, uv, AI CLIs, Oh My Zsh)"
+  local home; home=$(getent passwd "$u" | cut -d: -f6)
+  local uid rt=() ; uid=$(id -u "$u")
+  # The user's session bus, when logged in, so `systemctl --user` (Superwhisper's updater) works.
+  [ -S "/run/user/$uid/bus" ] && rt=(XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus")
+  timeout 900 runuser -u "$u" -- env HOME="$home" USER="$u" "${rt[@]}" bash -c "$(user_script)" || warn "user updates exited non-zero"
+  stamp "user-$u"
+}
+
+cmd_status() {
+  local f
+  for f in "$REPO"/*.deb; do
+    [ -e "$f" ] || { echo "(repo empty)"; return 0; }
+    printf '%-20s %-18s installed: %s\n' "$(dpkg-deb -f "$f" Package)" "$(dpkg-deb -f "$f" Version)" \
+      "$(dpkg-query -W -f='${Version}' "$(dpkg-deb -f "$f" Package)" 2>/dev/null || echo -)"
+  done
+}
+
+FORCE=0
+[ "${2:-}" = "--force" ] && FORCE=1
+case "${1:-}" in
+  repo)   cmd_repo ;;
+  user)   cmd_user ;;
+  status) cmd_status ;;
+  *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

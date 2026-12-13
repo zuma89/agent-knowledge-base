@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# Phase 7. Read-only checks. Exits non-zero if any check fails.
+# Checks that need a booted desktop or a login are reported as "skip" when those are absent.
+set -uo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+export NVM_DIR="$HOME/.nvm"
+# shellcheck source=/dev/null
+[ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+
+pass=0
+fail=0
+skipped=0
+check() {
+  local name=$1
+  shift
+  if "$@" >/dev/null 2>&1; then
+    printf '  ok    %s\n' "$name"; pass=$((pass + 1))
+  else
+    printf '  FAIL  %s\n' "$name"; fail=$((fail + 1))
+  fi
+}
+skip() { printf '  skip  %s\n' "$1"; skipped=$((skipped + 1)); }
+enabled() { [ "$(systemctl is-enabled "$1" 2>/dev/null)" = "$2" ]; }
+ver() { printf '        %-16s %s\n' "$1" "$("${@:2}" 2>&1 | head -1)"; }
+
+log "System ($PRETTY_NAME, $CODENAME)"
+if has_systemd; then
+  check "no failed units" sh -c '[ "$(systemctl --failed --no-legend | wc -l)" -eq 0 ]'
+else
+  skip "systemd checks (no systemd)"
+fi
+check "apt update is clean" sh -c '! sudo apt-get update 2>&1 | grep -E "^(W|E):"'
+
+log "apt packages"
+for p in 1password 1password-cli google-cloud-cli google-cloud-cli-gke-gcloud-auth-plugin kubectl kubectx gh \
+         tofu vault mongodb-mongosh postgresql-client redis-tools screen wireguard-tools cloudflare-warp \
+         python3-gi gir1.2-adw-1 ibus-libpinyin minisign google-chrome-stable brave-browser brave-origin \
+         zsh zsh-autosuggestions zsh-syntax-highlighting; do
+  check "dpkg: $p" pkg_ok "$p"
+done
+
+log "Extras repo (apps without a vendor apt repo, updated by apt update && apt upgrade)"
+check "ubuntu-extras-update installed"   test -x /usr/local/sbin/ubuntu-extras-update
+check "apt hook 99ubuntu-extras"         grep -q 'ubuntu-extras-update repo' /etc/apt/apt.conf.d/99ubuntu-extras
+check "extras source registered"         grep -q 'file:/var/lib/ubuntu-extras/repo' /etc/apt/sources.list.d/ubuntu-extras.sources
+check "extras repo has Release"          test -s /var/lib/ubuntu-extras/repo/Release
+for p in mongodb-compass elasticvue moomoo wechat go-official terragrunt-bin wgcf-bin caligula-bin starship-bin fonts-nerd-local k3d-bin; do
+  check "dpkg: $p (extras)" pkg_ok "$p"
+  check "apt tracks $p from extras" sh -c "apt-cache policy $p | grep -q /var/lib/ubuntu-extras/repo"
+done
+check "extras packages all current"      sh -c '/usr/local/sbin/ubuntu-extras-update status | awk "\$2 != \$4 {bad=1} END {exit bad}"'
+check "apt upgrade has nothing pending"  sh -c '[ -z "$(apt-get -s upgrade 2>/dev/null | grep "^Inst ")" ]'
+
+log "Commands"
+for c in gcloud gke-gcloud-auth-plugin kubectl kubens kubectx op gh tofu terragrunt vault mongosh psql redis-cli \
+         rustc cargo caligula wgcf wg warp-cli cloudflare-manager uv cqlsh node npm screen starship go minisign docker k3d; do
+  check "command: $c" have "$c"
+done
+
+log "Node (nvm only)"
+check "node from nvm"            sh -c 'case "$(command -v node)" in "$HOME"/.nvm/*) ;; *) exit 1 ;; esac'
+check "npm from nvm"             sh -c 'case "$(command -v npm)" in "$HOME"/.nvm/*) ;; *) exit 1 ;; esac'
+check "no apt nodejs/npm"        sh -c '! dpkg -l nodejs npm 2>/dev/null | grep -q "^ii"'
+check "nvm default is LTS"       sh -c '. "$HOME/.nvm/nvm.sh" && nvm alias default | grep -q "lts/"'
+
+log "Activity Monitor (btop)"
+check "command: btop"                have btop
+check "btop.conf uses Dracula"       grep -q '^color_theme = "dracula"' "$HOME/.config/btop/btop.conf"
+check "Activity Monitor app entry"   grep -q '^Exec=.*btop' "$HOME/.local/share/applications/activity-monitor.desktop"
+
+log "Default browser"
+check "x-www-browser is Chrome"     sh -c '[ "$(readlink -f /etc/alternatives/x-www-browser)" = "$(readlink -f /usr/bin/google-chrome-stable)" ]'
+check "gnome-www-browser is Chrome" sh -c '[ "$(readlink -f /etc/alternatives/gnome-www-browser)" = "$(readlink -f /usr/bin/google-chrome-stable)" ]'
+for m in x-scheme-handler/http x-scheme-handler/https text/html; do
+  check "xdg-mime $m: Chrome" sh -c "[ \"\$(xdg-mime query default $m)\" = google-chrome.desktop ]"
+done
+
+log "Docker without sudo"
+check "user in docker group"     sh -c 'getent group docker | cut -d: -f4 | tr , "\n" | grep -qx "$USER"'
+if has_systemd; then
+  check "docker service enabled"  systemctl is-enabled docker.service
+  check "docker info without sudo" sh -c 'docker info >/dev/null 2>&1'
+else
+  skip "docker daemon (no systemd)"
+fi
+check "k3d runs"                 k3d version
+
+log "Go"
+check "go from go-official"      sh -c '[ "$(readlink -f "$(command -v go)")" = /usr/lib/go-official/bin/go ]'
+check "go builds hello world"    sh -c 'd=$(mktemp -d) && cd "$d" && printf "package main\nfunc main(){println(1)}\n" >m.go && go run m.go; r=$?; rm -rf "$d"; exit $r'
+check "no apt golang"            sh -c '! dpkg -l "golang-go" 2>/dev/null | grep -q "^ii"'
+
+log "AI apps"
+for c in claude agy grok cursor-agent codex copilot opencode; do check "cli: $c" have "$c"; done
+check "Claude Code from Anthropic apt repo" sh -c 'pkg_ok() { dpkg-query -W -f="\${Status}" "$1" 2>/dev/null | grep -q "ok installed"; }; pkg_ok claude-code && [ "$(command -v claude)" = /usr/bin/claude ]'
+for p in claude-desktop chatgpt antigravity openmausbot; do check "dpkg: $p" pkg_ok "$p"; done
+check "Claude desktop apt repo registered" sh -c 'grep -rqs downloads.claude.ai/claude-desktop /etc/apt/sources.list.d/'
+check "ChatGPT apt repo registered" sh -c 'grep -rqs persistent.oaistatic.com /etc/apt/sources.list.d/'
+if systemctl --user show-environment >/dev/null 2>&1; then
+  check "Superwhisper installed"            test -x "$HOME/.local/bin/superwhisper"
+  check "Superwhisper starts at login"      systemctl --user is-enabled superwhisper.service
+  check "Superwhisper update timer"         systemctl --user is-enabled superwhisper-update.timer
+else
+  skip "Superwhisper (no systemd user session; install from a desktop terminal)"
+fi
+
+log "Versions"
+for c in claude agy grok codex copilot opencode; do have "$c" && ver "$c" "$c" --version; done
+for p in claude-desktop chatgpt antigravity openmausbot; do pkg_ok "$p" && ver "$p" pkg_ver "$p"; done
+ver node node -v; ver go go version; ver rustc rustc --version; ver tofu tofu version; ver terragrunt terragrunt --version
+ver vault vault version; ver mongosh mongosh --version; ver psql psql --version; ver kubectl kubectl version --client
+
+log "Shell and fonts"
+check "login shell is zsh"           sh -c '[ "$(getent passwd "$USER" | cut -d: -f7)" = "$(command -v zsh)" ]'
+check "Oh My Zsh installed"          test -f "$HOME/.oh-my-zsh/oh-my-zsh.sh"
+check "ZSH_THEME=dracula"            grep -q '^ZSH_THEME="dracula"' "$HOME/.zshrc"
+check "Dracula theme present"        test -e "$HOME/.oh-my-zsh/custom/themes/dracula.zsh-theme"
+check "zshrc block appears once"     sh -c '[ "$(grep -cF "# --- fresh-install additions ---" "$HOME/.zshrc")" -eq 1 ]'
+check "starship + Dracula palette"   sh -c 'command -v starship && grep -q "palette = \"dracula\"" "$HOME/.config/starship.toml"'
+check "zsh finds tools"              zsh -ic 'command -v claude kubectl node cargo go starship agy grok >/dev/null'
+check "zsh plugins load (apt)"       zsh -ic '(( $+functions[_zsh_autosuggest_start] )) && (( $+functions[_zsh_highlight] ))'
+check "zsh starts without errors"    sh -c '[ -z "$(zsh -ic exit 2>&1)" ]'
+check "JetBrainsMono Nerd Font"      sh -c 'fc-list | grep -q "JetBrainsMono Nerd Font"'
+check "Noto CJK and emoji fonts"     sh -c 'fc-list | grep -q "Noto Sans CJK" && fc-list | grep -q "Noto Color Emoji"'
+
+log "Cloudflare"
+check "privileged helper root-owned 755" sh -c '[ "$(stat -c "%U:%a" /usr/local/libexec/cloudflare-manager-privileged)" = root:755 ]'
+if has_systemd; then
+  check "systemd-resolved active"        systemctl is-active systemd-resolved
+  check "wg-quick@wgcf-personal enabled" enabled wg-quick@wgcf-personal enabled
+  check "warp-svc disabled at boot"      enabled warp-svc disabled
+  check "cloudflare-manager status"      cloudflare-manager status
+else
+  skip "WARP service checks (no systemd)"
+fi
+
+log "Kubernetes (after login.sh)"
+if [ -n "$(kubectl config get-contexts -o name 2>/dev/null)" ]; then
+  check "context fireflies-ai-staging" sh -c '[ "$(kubectl config current-context)" = fireflies-ai-staging ]'
+else
+  skip "no kube contexts yet (run login.sh)"
+fi
+
+log "Desktop"
+check "Cloudflare launcher" test -f "$HOME/.local/share/applications/cloudflare-manager-gui.desktop"
+if has_desktop; then
+  check "natural scroll (touchpad)" sh -c '[ "$(gsettings get org.gnome.desktop.peripherals.touchpad natural-scroll)" = true ]'
+  check "night light 4000 K"        sh -c '[ "$(gsettings get org.gnome.settings-daemon.plugins.color night-light-temperature)" = "uint32 4000" ]'
+  check "pinyin input source"       sh -c 'gsettings get org.gnome.desktop.input-sources sources | grep -q libpinyin'
+  check "monospace font is Nerd Font" sh -c 'gsettings get org.gnome.desktop.interface monospace-font-name | grep -q "Nerd Font"'
+  check "Super+Alt+C shortcut"      sh -c 'gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings | grep -q cloudflare-manager'
+else
+  skip "GNOME settings (no desktop session)"
+fi
+
+echo
+echo "passed: $pass  failed: $fail  skipped: $skipped"
+[ "$fail" -eq 0 ]
