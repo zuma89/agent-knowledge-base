@@ -6,9 +6,46 @@
 **Purpose:** Bring a new Ubuntu machine to the same working state as the Omarchy reference machine, in one command, with the AI apps and CLIs that Omarchy ships as packages. After that, `sudo apt update && sudo apt upgrade` keeps every app current (see [Updates](#updates-apt-update--apt-upgrade-covers-everything)).
 **Status:** Scripts were tested in Ubuntu 24.04 and 26.04 containers: a fresh run, then a re-run, then `verify.sh` (see Reference E). Steps that need systemd, a desktop session or a real network tunnel cannot run in a container. Those steps were not run end to end on hardware.
 
+## Start here: let Claude Code run the setup (recommended)
+
+You type one command and sign in to Claude. Claude Code then runs, watches and fixes the install, and calls you only for the logins.
+
+On the fresh Ubuntu desktop, open a Terminal and run:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/zuma89/agent-knowledge-base/main/ubuntu-fresh-install-files/get.sh | bash
+```
+
+What happens, in order:
+
+| Step | Who | What |
+|---|---|---|
+| 1 | `get.sh` | installs git, clones this repo to `~/Documents/Github/agent-knowledge-base` (or updates it) |
+| 2 | **you**, once | type your sudo password: `bootstrap.sh` adds a temporary passwordless-sudo rule and installs Claude Code from Anthropic's apt repo |
+| 3 | **you**, once | Claude Code starts in `ubuntu-fresh-install-files/` with the prompt in `agent-prompt.txt`; sign in to Claude in the browser |
+| 4 | Claude | preflight: Ubuntu release, sudo, desktop session, disk, network |
+| 5 | Claude | `./install.sh` in the background (10 to 15 minutes); re-runs any failed phase with `--only` |
+| 6 | **you** | Claude runs `./open-login.sh`: a terminal window opens with `login.sh` (gcloud, Fireflies WARP, GitHub, 1Password, AI CLIs) and a notification. Claude waits for it to finish |
+| 7 | Claude | `./verify.sh`, then `./teardown.sh` (removes the passwordless-sudo rule), then a report |
+| 8 | **you** | log out and back in once; open each desktop app and sign in |
+
+Claude follows `ubuntu-fresh-install-files/CLAUDE.md` (the agent playbook). `ubuntu-fresh-install-files/.claude/settings.json` pre-approves only the setup scripts and a few read-only checks, so Claude asks before anything else. It also blocks reads of `~/wgcf`, `~/.ssh` and `~/.kube/config`.
+
+To read `get.sh` before running it, or to start by hand:
+
+```bash
+sudo apt-get update && sudo apt-get install -y git
+git clone https://github.com/zuma89/agent-knowledge-base.git ~/Documents/Github/agent-knowledge-base
+cd ~/Documents/Github/agent-knowledge-base/ubuntu-fresh-install-files
+./bootstrap.sh                          # sudo password once, Claude Code
+claude "$(cat agent-prompt.txt)"        # Claude runs the rest
+```
+
+`NO_AGENT=1` makes `get.sh` stop after the bootstrap. `BRANCH=<name>` clones another branch.
+
 ## How to use this runbook
 
-The scripts in `ubuntu-fresh-install-files/` do every phase. The phases below say what each script does and why, so you can also run a phase by hand.
+The scripts in `ubuntu-fresh-install-files/` do every phase. Without an agent, run them yourself as below. The phases below say what each script does and why, so you can also run a phase by hand.
 
 ```bash
 sudo apt-get update && sudo apt-get install -y git
@@ -31,6 +68,8 @@ You can also run the steps one at a time:
 | `teardown.sh` | 8 | script | Removes the sudo rule |
 | `ubuntu-extras-update repo\|user\|status` | after | apt hook | Installed to `/usr/local/sbin`. Keeps the apps without a vendor apt repo under `apt upgrade`. |
 | `test/container-test.sh [image]` | test | script | Runs bootstrap, install twice, an `apt update` through the hooks, and verify in a throwaway Podman container |
+| `get.sh` | start | you, one command | Installs git, clones the repo, runs `bootstrap.sh`, starts Claude Code with `agent-prompt.txt` |
+| `open-login.sh [--only …]` | 6 | Claude | Opens `login.sh` in a new terminal window for you; writes `~/.cache/ubuntu-fresh-install/login.done` when it ends |
 
 `install.sh --list` prints the phase names: `base repos apt debs superwhisper user input fonts shell cloudflare desktop nightlight battery`.
 

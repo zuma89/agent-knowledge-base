@@ -1,0 +1,1 @@
+Set up this fresh Ubuntu machine for me. Follow CLAUDE.md in this folder, from step 1 to the end. Run the scripts yourself, watch their logs, and fix or re-run failed phases. Ask me only for the logins and anything CLAUDE.md says needs me. Finish with the verify results and what I still have to do.
