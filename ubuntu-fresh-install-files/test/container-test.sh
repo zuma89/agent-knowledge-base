@@ -5,13 +5,13 @@
 # (verify.sh reports them as "skip").
 #
 # Usage: test/container-test.sh [image] [install.sh options...]
-#   image defaults to docker.io/library/ubuntu:24.04. Needs podman (or docker as ENGINE=docker).
+#   image defaults to docker.io/library/ubuntu:26.04 (the release in use; 24.04 is still supported but not tested). Needs podman (or docker as ENGINE=docker).
 #   KEEP=1 keeps the container afterwards for inspection (podman exec -it <name> bash).
 set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 KB=$(cd "$HERE/../.." && pwd)
 ENGINE=${ENGINE:-podman}
-IMAGE=${1:-docker.io/library/ubuntu:24.04}
+IMAGE=${1:-docker.io/library/ubuntu:26.04}
 shift || true
 NAME=ufi-$(echo "$IMAGE" | sed 's/.*://; s/[^a-z0-9]//g')-$$
 OUT=${OUT:-$KB/.test-logs}/$NAME
