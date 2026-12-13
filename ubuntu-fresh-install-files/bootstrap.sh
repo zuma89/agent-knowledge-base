@@ -40,4 +40,5 @@ if [ "$install_claude" -eq 1 ]; then
 fi
 
 echo
-echo "Next: ./install.sh   (or ./run-all.sh)"
+echo "Next: claude \"\$(cat agent-prompt.txt)\"   (Claude runs the setup; see CLAUDE.md)"
+echo "  or: ./run-all.sh                        (run it yourself)"

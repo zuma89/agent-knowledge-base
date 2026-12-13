@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(./install.sh)",
+      "Bash(./install.sh *)",
+      "Bash(./verify.sh)",
+      "Bash(./verify.sh *)",
+      "Bash(./open-login.sh)",
+      "Bash(./open-login.sh *)",
+      "Bash(./teardown.sh)",
+      "Bash(sudo -n true)",
+      "Bash(df -h *)",
+      "Bash(ubuntu-extras-update status)",
+      "Bash(battery-limit)",
+      "Bash(gh auth status)",
+      "Bash(gcloud auth list *)",
+      "Bash(kubectl config get-contexts *)",
+      "Read(~/.cache/ubuntu-fresh-install/**)"
+    ],
+    "deny": [
+      "Read(~/wgcf/**)",
+      "Read(~/.ssh/**)",
+      "Read(~/.kube/config)"
+    ]
+  }
+}
