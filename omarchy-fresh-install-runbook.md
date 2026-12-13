@@ -12,7 +12,7 @@
 - Phase 7 verifies the result. Reference sections after it hold the removed-items list, gotchas, file index and history.
 - Steps marked **(you)** need a browser login, a password prompt, or your decision.
 
-**Install rule:** on Omarchy, install with `pacman` (official repos) first, then `yay` (AUR), then `brew`. Use a vendor tarball only when none of those has it. This keeps updates on `omarchy update` / `yay -Syu` / `brew upgrade`.
+**Install rule:** on Omarchy, install with `pacman` (official repos) first, then `yay` (AUR). Use a vendor tarball only when neither has it. This keeps updates on `omarchy update` / `yay -Syu`. Homebrew is not used on these machines.
 
 **Secrets:** nothing in this repo holds keys or tokens. The WireGuard profile (`~/wgcf/wgcf-profile.conf`), the wgcf account file (`~/wgcf/wgcf-account.toml`), the 1Password and WARP login sessions, and `~/.kube/config` are never committed. Regenerate or log in on each machine.
 
@@ -66,7 +66,6 @@ sudo pacman -S --needed wechat-bin                      # Omarchy repo, Tencent 
 sudo pacman -S --needed kubectl kubectx                 # extra
 sudo pacman -S --needed opentofu terragrunt             # extra; terragrunt uses tofu by default
 sudo pacman -S --needed vault                           # extra; HashiCorp Vault CLI
-sudo pacman -S --needed mongodb-compass-bin             # use -bin, never the source build (see Gotchas)
 sudo pacman -S --needed wgcf wireguard-tools            # Cloudflare WARP (phase 3)
 sudo pacman -S --needed postgresql-libs                 # psql client only, no server (extra)
 sudo pacman -S --needed valkey                          # provides redis-cli and valkey-cli; no server started (extra)
@@ -78,6 +77,8 @@ yay -S --needed cloudflare-warp-bin                     # official WARP client, 
 yay -S --needed moomoo                                  # moomoo desktop, official .deb with pinned sha256
 yay -S --needed elasticvue-bin                          # Elasticvue, GUI for Elasticsearch (https://github.com/cars10/elasticvue)
 yay -S --needed mongosh-bin                             # MongoDB Shell (CLI), prebuilt binary
+yay -S --needed mongodb-compass-bin                     # MongoDB Compass GUI, prebuilt binary (AUR; use -bin, never the source build, see Gotchas)
+yay -S --needed openmausbot-bin                         # OpenMausBot, prebuilt (AUR); see 1.1d
 ```
 
 `mongosh` is not in the official repos. The AUR has `mongosh` (Node.js build), `mongosh-git` and `mongosh-bin`. Use `mongosh-bin`: it is the prebuilt binary, so there is no source build. It depends on `krb5` and also installs a `mongosh-bin-debug` split package. Check with `mongosh --version` (2.14.3 was installed). Connect with `mongosh "<connection string>"`. No MongoDB server runs on this machine; `mongodb-compass-bin` is the GUI client.
@@ -137,7 +138,7 @@ Gotcha: an earlier npm global install (`npm i -g openmausbot`, under the mise No
 
 ### 1.2 gcloud CLI and gke-gcloud-auth-plugin
 
-Install both from the official `extra` repo with pacman. Do not use the Homebrew cask (it was removed) or the AUR `google-cloud-cli-lite` (it lacks components). Both packages land in `/usr/bin`, so no `PATH` change is needed.
+Install both from the official `extra` repo with pacman. Do not use the AUR `google-cloud-cli-lite` (it lacks components). Both packages land in `/usr/bin`, so no `PATH` change is needed.
 
 ```bash
 sudo pacman -S --needed google-cloud-cli gke-gcloud-auth-plugin
@@ -146,8 +147,6 @@ gcloud --version | head -1
 ```
 
 Do not create `~/.local/bin` symlinks to the SDK. A stale one shadows `/usr/bin` and breaks `kubens` after an upgrade.
-
-Homebrew is still installed for other tools, but gcloud does not depend on it.
 
 ### 1.3 CQL shell (ScyllaDB / Cassandra)
 
@@ -159,40 +158,6 @@ cqlsh --version                # expect cqlsh 6.2.2 or later
 ```
 
 `~/.local/bin` is on `PATH` through `~/.bashrc` (Omarchy `env` line). Connect with `cqlsh <host> <port>`. No server runs on this machine. Update with `uv tool upgrade cqlsh`.
-
-### 1.4 Fireflies desktop app (AppImage, not a package)
-
-No Linux package exists. Download the AppImage (`Fireflies-2.0.8-x64.prod.AppImage` was used) into `~/Downloads`, then run:
-
-```bash
-mkdir -p ~/Applications
-mv ~/Downloads/Fireflies-*-x64.prod.AppImage ~/Applications/Fireflies.AppImage
-chmod +x ~/Applications/Fireflies.AppImage
-
-# launcher entry, icon and dictation helper, extracted from the AppImage itself
-cd /tmp && ~/Applications/Fireflies.AppImage --appimage-extract >/dev/null 2>&1
-mkdir -p ~/.local/share/icons/hicolor/512x512/apps ~/.local/share/applications ~/.local/bin
-cp /tmp/squashfs-root/fireflies.png ~/.local/share/icons/hicolor/512x512/apps/fireflies.png
-cp /tmp/squashfs-root/resources/talk-helpers/linux-talk-keys ~/.local/bin/fireflies-talk-keys
-chmod 755 ~/.local/bin/fireflies-talk-keys
-rm -rf /tmp/squashfs-root
-cat > ~/.local/share/applications/fireflies.desktop <<EOF
-[Desktop Entry]
-Type=Application
-Name=Fireflies
-GenericName=Meeting notetaker
-Exec=$HOME/Applications/Fireflies.AppImage %U
-Icon=fireflies
-Terminal=false
-Categories=Office;
-MimeType=x-scheme-handler/fireflies;
-StartupWMClass=Fireflies
-EOF
-update-desktop-database ~/.local/share/applications
-cd ~
-```
-
-Fireflies has no `--version` that exits cleanly. Do not run it from a shell and leave it running.
 
 ### 1.5 Chinese input (Simplified Pinyin, fcitx5)
 
@@ -224,47 +189,16 @@ npm -v                                    # 11.21.3 or later
 
 Check the latest release tag before pinning: `git ls-remote --tags --refs https://github.com/nvm-sh/nvm.git | tail -3`. The GitHub API returned 403 on the reference machine, so use `ls-remote`. `/usr/bin/node` from pacman stays on disk; nvm's `node` wins once `~/.bashrc` is loaded. Open a new terminal to confirm `which node` points under `~/.config/nvm`.
 
-### 1.7 ffstack CLI, plugin marketplace, and seed-ff
-
-`ffstack` is not on npm yet (pre-release). Install it from the `ff-skills` checkout. Its `cli/` folder has its own dependencies; `npm i -g .` installs them.
-
-```bash
-git clone git@github.com:firefliesai/ff-skills.git ~/Documents/Github/ff-skills
-cd ~/Documents/Github/ff-skills/ffstack/cli && npm i -g .
-ffstack version                                    # ffstack cli 0.1.0
-```
-
-Register the marketplace over SSH, then install the plugin. Both need the SSH agent from 6.4 in the same shell:
-
-```bash
-claude plugin marketplace add git@github.com:firefliesai/ff-skills.git
-claude plugin install ffstack@ff-skills --scope user
-```
-
-Turn on auto-update: in `~/.claude/settings.json`, add `"autoUpdate": true` under `extraKnownMarketplaces` → `ff-skills`. Then write the model table and check:
-
-```bash
-ffstack setup models --host claude-code --defaults
-ffstack doctor                                     # models and marketplace: ok
-```
-
-seed-ff installs from its repo clone, not npm. Its npm dependencies need the internal packages from the gotchas in Reference B. Do it after 6.4:
-
-```bash
-ffstack seed install
-```
-
 ---
 
 ## Phase 2. Shell setup (`~/.bashrc`)
 
-Append this block once, after the Omarchy `source` lines. Order matters: `brew shellenv` first, then the kubectl completion.
+Append this block once, after the Omarchy `source` lines.
 
 ```bash
 cat >> ~/.bashrc <<'EOF'
 
 # --- fresh-install additions ---
-eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
 alias k='kubectl'
 alias ll='ls -la'                      # all files incl. hidden, long format
 source <(kubectl completion bash)
@@ -323,14 +257,14 @@ sudo wg-quick up wgcf-personal
 curl -s https://www.cloudflare.com/cdn-cgi/trace | grep -E '^(warp|loc)='     # expect warp=on
 sudo wg-quick down wgcf-personal
 
-# Start Personal at boot (does not start it now)
-sudo systemctl enable wg-quick@wgcf-personal.service
+# Keep Personal off at boot and do not start it now (start it by hand when needed, see 6.2)
+sudo systemctl disable wg-quick@wgcf-personal.service
 cd ~
 ```
 
 The `sed` edit does by command what was originally done by hand: delete the `DNS = ...` line in `[Interface]` and add the two `PostUp` lines and the `PreDown` line.
 
-**Intended resting state:** Personal on at boot, Fireflies off, `warp-svc` disabled at boot. Phase 6 finishes it.
+**Intended resting state:** all WARP off, nothing started at boot: Personal (`wg-quick@wgcf-personal`) disabled, Fireflies off, `warp-svc` disabled. Phase 6 finishes it.
 
 Bar plugins `local.cloudflare-manager` and `local.power-menu` are installed in phase 5. The `SUPER + ALT + C` bind is in phase 4.
 
@@ -344,7 +278,6 @@ Always back up before editing (`cp file file.bak.$(date +%s)`), then `hyprctl re
 
 - Cloudflare manager: `o.bind("SUPER + ALT + C", "Cloudflare manager", "/home/hilaryho/.local/bin/cloudflare-manager-gui")`.
 - `SUPER + W` closes the browser **tab** in Chromium-based, Firefox-based and `brave-origin` windows (sends `CTRL + W`), and closes the window elsewhere. Implemented as `o.rebind("SUPER + W", "Close tab or window", close_browser_tab_or_window)`. Omarchy's default was "Close window". `SUPER + Q` still closes windows. Brave Origin has no browser tag from Omarchy, so the function matches its window class `brave-origin` directly. Omarchy's `browser.lua` tags Chromium-based and Firefox-based browsers, and this rule uses those tags.
-- Fireflies push-to-talk: `o.bind_hold("ALT + Alt_R", ...)` and `o.bind_hold("ALT + SPACE", ...)` call `~/.local/bin/fireflies-talk-keys --talk-start` and `--talk-stop`. The helper is the copy from phase 1.4. The Fireflies app must be running. Omarchy's own `ALT + SPACE` and Right Alt dictation binds only load when a dictation backend is installed. They conflict with these if one is reinstalled.
 - Claude Code on `SUPER + SHIFT + A`, replacing Omarchy's ChatGPT webapp bind. Opens `claude` in the default terminal. Claude Desktop (phase 1.1b) is not bound:
   ```lua
   o.rebind("SUPER + SHIFT + A", "Claude Code", { tui = "claude" })
@@ -375,18 +308,7 @@ hl.config({
   ```lua
   o.window("^(1[pP]assword|com\\.onepassword\\.OnePassword)$", { tag = "-floating-window", tile = true })
   ```
-- Fireflies starts minimized in the hidden special workspace. Open it with `SUPER + S`:
-  ```lua
-  o.window({ class = "^Fireflies$" }, { workspace = "special silent" })
-  ```
-
-### 4.4 Autostart (`autostart.lua`)
-
-```lua
-o.launch_on_start("/home/hilaryho/Applications/Fireflies.AppImage")
-```
-
-### 4.5 Apply and check
+### 4.4 Apply and check
 
 ```bash
 hyprctl reload && hyprctl configerrors                 # configerrors empty
@@ -434,6 +356,29 @@ The Cloudflare and power-menu ordering rule is: cloud before `omarchy.power`, po
 ### 5.3 Night light
 
 Built in: `hyprsunset`. `omarchy toggle nightlight` switches between 4000 K and 6500 K, with 6000 K as "off". The `local.nightlight` bar plugin tunes the live temperature with `hyprctl hyprsunset temperature <K>` (Warmer/Cooler ±250 K, Night 4000 K, Day 6500 K). Changes reset when hyprsunset restarts. The permanent schedule lives in `~/.config/hypr/hyprsunset.conf`.
+
+### 5.4 Battery charge limit (80%)
+
+UPower on this machine (ASUS Zenbook 14 UX3405CA, BAT0) reports `ChargeThresholdSupported=false` at boot, so the power panel hides "Charge to only 80%". The kernel does expose `charge_control_end_threshold`. Two pieces fix this:
+
+- `omarchy-fresh-install-files/battery/omarchy-battery-limit.patched`: `omarchy-battery-limit` with a sysfs fallback. Installed over the package file. Lost on every `omarchy` package update, so re-run this step after updates.
+- `omarchy-fresh-install-files/battery/battery-charge-limit.service`: boot-time oneshot that waits for the threshold attribute and writes 80. A udev rule does not work, because the attribute appears after the `add` event.
+
+```bash
+export KB=~/Documents/Github/agent-knowledge-base
+B=$KB/omarchy-fresh-install-files/battery
+sudo cp /usr/bin/omarchy-battery-limit /usr/bin/omarchy-battery-limit.orig      # keep the package original
+sudo install -o root -g root -m 755 $B/omarchy-battery-limit.patched /usr/bin/omarchy-battery-limit
+sudo install -o root -g root -m 644 $B/battery-charge-limit.service /etc/systemd/system/battery-charge-limit.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now battery-charge-limit.service
+```
+
+Sudo must not prompt, because the service and the panel's toggle write `charge_control_end_threshold` through `sudo -n`. Passwordless sudo is enabled for this user.
+
+Check after a reboot: `systemctl is-active battery-charge-limit.service` (active), `cat /sys/class/power_supply/BAT0/charge_control_end_threshold` (`80`), `omarchy-battery-limit status --shell` (`supported 1`, `end 80`).
+
+Note: upstream is tracking the UPower boot race in omacom/omarchy#22635 (comment posted). If that lands, the patch can go.
 
 ---
 
@@ -497,12 +442,14 @@ warp-cli disconnect
 sudo systemctl is-enabled warp-svc                        # expect disabled (leave it so)
 ```
 
-Then set the resting state (Personal on):
+Then confirm the resting state (no tunnel up, nothing at boot):
 
 ```bash
-cloudflare-manager connect personal
-cloudflare-manager status                                 # Active connection : PERSONAL
+sudo systemctl stop wg-quick@wgcf-personal                # Personal is off until started by hand
+cloudflare-manager status                                 # Active connection : DISCONNECTED
 ```
+
+To bring Personal up by hand later: `sudo systemctl start wg-quick@wgcf-personal`. To take it down: `sudo systemctl stop wg-quick@wgcf-personal`.
 
 ### 6.3 App sign-ins
 
@@ -513,11 +460,10 @@ cloudflare-manager status                                 # Active connection : 
 | Steam | sign in on first start |
 | WeChat | log in (`wechat.desktop`) |
 | moomoo | log in (`/opt/moomoo/Launch`, `moomoo.desktop`). Desktop client, not OpenD. |
-| Fireflies | start it from the launcher and sign in. It autostarts minimized afterwards. |
 
-### 6.4 GitHub SSH, npm packages, and seed-ff
+### 6.4 GitHub SSH
 
-Load the SSH key into an agent in the same terminal you run `claude` and `ffstack` from. The agent lives only in that terminal, and a shell without it fails with `Permission denied (publickey)`. Enter the key passphrase when `ssh-add` asks; run it in a real terminal, not through a tool that has no TTY.
+Load the SSH key into an agent in the same terminal you run `git` over SSH from. The agent lives only in that terminal, and a shell without it fails with `Permission denied (publickey)`. Enter the key passphrase when `ssh-add` asks; run it in a real terminal, not through a tool that has no TTY.
 
 ```bash
 eval "$(ssh-agent -s)" && ssh-add ~/.ssh/id_ed25519
@@ -525,8 +471,6 @@ ssh -T git@github.com                              # Hi <account>! You've succes
 ```
 
 The key must be registered on the GitHub account that is a member of `firefliesai`. Compare fingerprints: `ssh-keygen -lf ~/.ssh/id_ed25519.pub` against `gh api user/keys` (run with the account active). Switch `gh` to that account with `gh auth switch -h github.com -u <account>`.
-
-For npm and ghcr, the `gh` token needs `read:packages`: `gh auth refresh -h github.com -s read:packages`.
 
 ---
 
@@ -560,25 +504,27 @@ kubens | head -3
 # cloudflare
 cloudflare-manager status
 systemctl is-enabled warp-svc                   # disabled
-systemctl is-enabled wg-quick@wgcf-personal     # enabled
+systemctl is-enabled wg-quick@wgcf-personal     # disabled (no WARP at startup)
 curl -s https://www.cloudflare.com/cdn-cgi/trace | grep -E '^warp='   # warp=on on Personal
 
 # hyprland
 hyprctl configerrors                            # empty
 hyprctl getoption input:natural_scroll          # true
 hyprctl binds -j | grep -i 'Close tab or window'
-hyprctl binds -j | grep -i -E 'Superwhisper|YouTube|WhatsApp'   # no output
+hyprctl binds -j | grep -i -E 'YouTube|WhatsApp'   # no output
 
 # shell and bar
 omarchy plugin list
 omarchy toggle nightlight --status
+systemctl is-active battery-charge-limit.service  # active
+cat /sys/class/power_supply/BAT0/charge_control_end_threshold   # 80
+omarchy-battery-limit status --shell              # supported 1, end 80
 python3 -c "import json,os;d=json.load(open(os.path.expanduser('~/.config/omarchy/shell.json')));print({k:[x['id'] for x in v] for k,v in d['bar']['layout'].items()})"
 ```
 
 Expected removals (each should find nothing):
 
 ```bash
-command -v superwhisper
 ls ~/.local/share/applications | grep -i -E 'youtube|whatsapp|windows'
 pacman -Q google-cloud-cli-lite
 pacman -Q chromium
@@ -593,16 +539,14 @@ ls ~/.local/share/applications | grep -i -E '^X\.desktop'
 
 | Item | How it was removed |
 |---|---|
-| `google-cloud-cli-lite` (pacman) and the tarball SDK `~/google-cloud-sdk` | `sudo pacman -Rns google-cloud-cli-lite`. The `.bashrc` lines for the tarball SDK were deleted and `~/.config/gcloud` was removed. Use the Homebrew cask (phase 1.2) instead. |
-| Homebrew `gcloud-cli` cask and its `~/.local/bin` symlinks (`gcloud`, `gke-gcloud-auth-plugin`) | `brew uninstall --cask gcloud-cli`, then `rm ~/.local/bin/gcloud ~/.local/bin/gke-gcloud-auth-plugin`, then `rm -rf /home/linuxbrew/.linuxbrew/share/google-cloud-sdk`. Replaced by pacman `google-cloud-cli` and `gke-gcloud-auth-plugin` (phase 1.2). The gcloud `PATH` line was removed from `~/.bashrc`. `~/.config/gcloud` (login and config) was kept. |
-| `superwhisper-bin` | `sudo pacman -Rns superwhisper-bin`, plus `omarchy plugin remove superwhisper-panel --yes`, plus removing `superwhisper.panel` from `shell.json` `tray`. Its runtime binds `CTRL + ALT + Space` (toggle) and `Escape` (cancel) were in no config, and `hyprctl reload` does not clear them. Remove with `hyprctl eval 'hl.unbind("CTRL + ALT + space")'` and `hyprctl eval 'hl.unbind("Escape")'`. They do not return after a Hyprland restart. |
+| `google-cloud-cli-lite` (pacman) and the tarball SDK `~/google-cloud-sdk` | `sudo pacman -Rns google-cloud-cli-lite`. The `.bashrc` lines for the tarball SDK were deleted and `~/.config/gcloud` was removed. Use pacman `google-cloud-cli` (phase 1.2) instead. |
 | Windows VM icon (`windows-vm.desktop`) | `rm ~/.local/share/applications/windows-vm.desktop`. The launcher came back once, so check it after updates. Its `omarchy-windows-vm` command is owned by the `omarchy` package and was left alone. The empty `~/.windows` and `~/Windows` directories were removed. |
 | `chromium` (pacman) | `sudo pacman -Rns chromium`. The default browser is Google Chrome (`google-chrome`), so nothing else depends on it. `~/.config/chromium` is left on disk. |
 | YouTube, WhatsApp, X web apps | `omarchy webapp remove YouTube`, `... WhatsApp`, `... X`. To add one again: `omarchy webapp install <name> <url> <icon>`. |
 | Stonks plugin (`grvc.stonks`) | `omarchy plugin remove grvc.stonks --yes` |
 | Electron build caches | delete `~/.cache/yay/electron37` and `~/.cache/yay/mongodb-compass` |
 
-Left on disk on purpose: `~/.config/superwhisper` and `~/.local/share/superwhisper` (settings, history), `~/.config/MongoDB Compass` (may hold saved connections), and `/var/cache/pacman/pkg` (1.4 GB; clear with `sudo paccache -rk1`).
+Left on disk on purpose: `~/.config/MongoDB Compass` (may hold saved connections), and `/var/cache/pacman/pkg` (1.4 GB; clear with `sudo paccache -rk1`).
 
 ### B. Gotchas
 
@@ -614,33 +558,26 @@ Left on disk on purpose: `~/.config/superwhisper` and `~/.local/share/superwhisp
 - **Production needs `--dns-endpoint`.** An `i/o timeout` against `136.113.252.61` means the IP endpoint is blocked from this network, not a broken install. Re-fetch production with `--dns-endpoint` (phase 6.1 warnings).
 - **Night light icon** showed "warm" at 6000 K. The plugin threshold is now below 6000 K.
 - **`pinyin` setup is runtime-only.** See the caveat in phase 1.5.
-- **Internal npm packages return 401 on download.** `@firefliesai/shared-libs.eslint-config`, `@firefliesai/shared-libs.oxlint-config` and `@firefliesai/load-env` have `internal` visibility on GitHub Packages. npm metadata loads (200) but the tarball returns `401 Unauthorized`. Repo pull access does not fix it, and neither does a PAT with `read:packages` from an account outside the enterprise. Admin fix: make the packages readable by the account (see D).
-- **Local workaround used for seed-ff.** Clone `firefliesai/shared-libs` and `firefliesai/load-env` into `~/Documents/Github`, build each (`npm install`, `npm run build`), then in `~/.ffstack/seed-ff` run `npm install --no-save <local path>` for each. Do not commit the change; `package.json` is untouched with `--no-save`. Local builds are not pinned to published versions.
-- **Clone private `firefliesai` repos over HTTPS when SSH is not loaded.** `gh repo clone` picks SSH and can fail. Use `git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' clone https://github.com/firefliesai/<repo>.git`.
-- **`~/.ffstack/models.json` can disappear** (seen after re-cloning seed-ff). `ffstack doctor` reports `no model table`. Fix: `ffstack setup models --host claude-code --defaults`.
 
 ### C. Files in this repo for a new machine
 
 - `omarchy-cloudflare-manager-files/`: controller, GUI, privileged helper, bar plugins, `shell.json` ordering snippet, Hyprland bind snippet.
 - `omarchy-fresh-install-files/hypr-personal-snippets.lua`: the Hyprland additions from phase 4, as text.
 - `omarchy-fresh-install-files/plugins/local.nightlight/`: the night light bar plugin.
+- `omarchy-fresh-install-files/battery/`: patched `omarchy-battery-limit` and `battery-charge-limit.service` (phase 5.4).
 
-Not in the repo, regenerate on each machine: `~/wgcf/*` (keys), the Fireflies AppImage and its extracted helper, `~/.kube/config`, and the 1Password and WARP logins.
+Not in the repo, regenerate on each machine: `~/wgcf/*` (keys), `~/.kube/config`, and the 1Password and WARP logins.
 
 ### D. Open items
 
 - The `cloudflare-manager` controller still calls `warp-cli` without `--accept-tos`. A fresh install needs the phase 3 step 3 workaround until the controller is changed.
 - The Windows VM launcher reappeared once after deletion. Find what recreates it.
 - Docker volumes were not checked (the hook blocks `docker volume ls`). The Windows VM was never started, so none are expected.
-- Fireflies dictation is untested end to end. The app must be running for the keys to work.
-- Keep the kubectl completion block after the `brew shellenv` line in `~/.bashrc`.
-- Ask a `firefliesai` admin to make `@firefliesai/shared-libs.eslint-config`, `@firefliesai/shared-libs.oxlint-config` and `@firefliesai/load-env` readable by the account used on this machine, or add that account to the enterprise. Until then seed-ff uses the local workaround in B.
-- `@firefliesai/seed-ff` is not on npm. Revisit when it is published, then drop the repo-clone path in 1.7.
 
 ### E. History (reference machine, 29 November 2026)
 
-- **Installed:** `vault` 2.1.1, `opentofu` 1.13.1, `terragrunt` 1.1.6, `cqlsh` 6.2.2 (uv), Linux Homebrew 7.0.17, `google-cloud-cli` and `gke-gcloud-auth-plugin` (pacman, extra), `1password`, `1password-cli`, `wechat-bin`, `kubectl`, `kubectx`, `mongodb-compass-bin` 1.53.2, `steam` (via Omarchy), `moomoo` (AUR), `elasticvue-bin` 2.0.0 (AUR), `mongosh-bin` 2.14.3 (AUR), `postgresql-libs` 18.6 (psql client), `valkey` 9.1.2 (redis-cli), `rust` 1.99.1 (rustc, cargo), `caligula` 0.5.0 (disk image writer), `wgcf`, `wireguard-tools`, `cloudflare-warp-bin`, Fireflies AppImage, plugins `costafot.markets` and `local.nightlight`.
+- **Installed:** `vault` 2.1.1, `opentofu` 1.13.1, `terragrunt` 1.1.6, `cqlsh` 6.2.2 (uv), `google-cloud-cli` and `gke-gcloud-auth-plugin` (pacman, extra), `1password`, `1password-cli`, `wechat-bin`, `kubectl`, `kubectx`, `mongodb-compass-bin` 1.53.2, `steam` (via Omarchy), `moomoo` (AUR), `elasticvue-bin` 2.0.0 (AUR), `mongosh-bin` 2.14.3 (AUR), `postgresql-libs` 18.6 (psql client), `valkey` 9.1.2 (redis-cli), `rust` 1.99.1 (rustc, cargo), `caligula` 0.5.0 (disk image writer), `wgcf`, `wireguard-tools`, `cloudflare-warp-bin`, `superwhisper-bin` (Omarchy repo), plugins `costafot.markets` and `local.nightlight`.
 - **Removed:** see section A.
-- **Configured:** YouTube and WhatsApp web-app binds unbound, Chinese Simplified Pinyin input, natural scrolling, `SUPER + W` browser tab close, Fireflies push-to-talk keys, 1Password tiling, Fireflies minimized autostart, `alias k`, `alias ll`, kubectl completion, Kubernetes contexts for four clusters, Cloudflare WARP (Personal + Fireflies), night light tuner, Markets on the left bar.
+- **Configured:** YouTube and WhatsApp web-app binds unbound, Chinese Simplified Pinyin input, natural scrolling, `SUPER + W` browser tab close, 1Password tiling, `alias k`, `alias ll`, kubectl completion, Kubernetes contexts for four clusters, Cloudflare WARP (Personal + Fireflies), night light tuner, Markets on the left bar.
 - **Tested:** `terragrunt run --non-interactive -- apply -auto-approve` and `terragrunt run -- output` against a scratch module, both through `tofu`.
 - **Rewritten:** reorganized into phases with all interactive steps grouped in phase 6, the `.bashrc` additions merged into one block, and the `wgcf-profile.conf` edit scripted with `sed`.
