@@ -94,6 +94,13 @@ require_sudo() {
 has_systemd() { [ -d /run/systemd/system ]; }
 
 # True when a desktop session bus is reachable (gsettings works).
+# gs: gsettings for the user's dconf database, with or without a desktop session.
+# Without one, a private D-Bus session starts dconf just for this call; the values
+# are written to ~/.config/dconf/user and GNOME reads them at the next login.
+gs() {
+  if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then gsettings "$@"
+  else dbus-run-session -- gsettings "$@" 2>/dev/null; fi
+}
 has_desktop() { [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && have gsettings && gsettings list-schemas >/dev/null 2>&1; }
 
 in_container() { [ -f /run/.containerenv ] || [ -f /.dockerenv ] || { have systemd-detect-virt && systemd-detect-virt -cq; }; }

@@ -32,7 +32,7 @@ You can also run the steps one at a time:
 | `ubuntu-extras-update repo\|user\|status` | after | apt hook | Installed to `/usr/local/sbin`. Keeps the apps without a vendor apt repo under `apt upgrade`. |
 | `test/container-test.sh [image]` | test | script | Runs bootstrap, install twice, an `apt update` through the hooks, and verify in a throwaway Podman container |
 
-`install.sh --list` prints the phase names: `base repos apt debs superwhisper user input fonts shell cloudflare desktop nightlight`.
+`install.sh --list` prints the phase names: `base repos apt debs superwhisper user input fonts shell cloudflare desktop nightlight battery`.
 
 To run the parts that need a desktop session again from a desktop terminal: `./install.sh --only superwhisper,desktop,nightlight,input,fonts,shell`.
 
@@ -263,7 +263,13 @@ curl -fsSL https://tux.superwhisper.com/install.sh | sh      # as the user, neve
 
 ## Phase 1f. Chinese input (Simplified Pinyin)
 
-GNOME uses IBus natively, so Ubuntu uses `ibus-libpinyin` instead of Omarchy's fcitx5. With a desktop session, the script appends `('ibus', 'libpinyin')` to `org.gnome.desktop.input-sources sources` and keeps the existing sources. Switch input with **Super + Space**.
+GNOME uses IBus natively, so Ubuntu uses `ibus-libpinyin` instead of Omarchy's fcitx5. The script:
+
+1. installs `ibus-libpinyin` (plus the dconf and gsettings pieces, which Ubuntu Desktop already has);
+2. appends `('ibus', 'libpinyin')` to `org.gnome.desktop.input-sources sources`, keeping the existing sources;
+3. sets `com.github.libpinyin.ibus-libpinyin.libpinyin init-simplified-chinese true`, so Pinyin types Simplified characters.
+
+No desktop session is needed. Without one (SSH, a TTY, a container), `gs` in `lib.sh` runs `gsettings` inside `dbus-run-session`; the values go to `~/.config/dconf/user` and GNOME uses them at the next login. Chinese glyphs come from `fonts-noto-cjk` (phase 1g). Switch input with **Super + Space**.
 
 ## Phase 1g. Fonts
 
@@ -352,6 +358,28 @@ Phase 4 runs only with a desktop session. Otherwise `install.sh` lists it under 
 gsettings set org.gnome.settings-daemon.plugins.color night-light-enabled true
 gsettings set org.gnome.settings-daemon.plugins.color night-light-schedule-automatic true
 gsettings set org.gnome.settings-daemon.plugins.color night-light-temperature "uint32 4000"
+```
+
+## Phase 6b. Battery charge limit (80% cap, like Omarchy)
+
+Omarchy caps charging at 80% unless you toggle it. `phase_battery` in `install.sh` does the same on Ubuntu, with files from `ubuntu-fresh-install-files/battery/`:
+
+| File | Installed to | Does |
+|---|---|---|
+| `battery-limit-apply` | `/usr/local/sbin/` | root helper: `on` (80%), `off` (100%), `once` (100% this time), `boot`, `check`, `status`. Writes `/sys/class/power_supply/BAT*/charge_control_end_threshold`. If UPower supports thresholds (GNOME 48+, so 26.04), it also calls UPower `EnableChargeThreshold`, so the Settings › Power "Preserve battery health" switch shows the same state. Saves the mode in `/var/lib/battery-limit/mode` |
+| `battery-limit` | `/usr/local/bin/` | what you run: `battery-limit`, `battery-limit on`, `off`, `once`, `toggle`. Shows a desktop notification |
+| `battery-limit.service` | `/etc/systemd/system/` | re-applies the saved mode at boot and after resume. Waits up to 30 s for the threshold file, which the kernel creates after the battery appears (the Omarchy udev-rule attempt failed for that reason) |
+| `battery-limit-once.service` + `.timer` | `/etc/systemd/system/` | every 5 minutes: after `once`, when the battery reports `Full` or 100%, back to `on` (80%) |
+| sudoers rule | `/etc/sudoers.d/battery-limit` | lets your user run only `battery-limit-apply on`, `off` and `once` without a password. Stays after `teardown.sh` |
+| app entry | `~/.local/share/applications/battery-limit.desktop` | "Battery Charge Limit" in the app grid runs `battery-limit toggle` |
+
+The default after install is `on` (80%). A mode you chose is kept when `install.sh` runs again. On a machine without a battery, or whose firmware has no `charge_control_end_threshold`, the service does nothing.
+
+```bash
+battery-limit            # mode, end threshold, UPower support
+battery-limit off        # charge to 100%
+battery-limit once       # 100% now, back to 80% when full
+battery-limit on         # back to 80%
 ```
 
 ## Phase 6. Logins **(you)**
@@ -464,7 +492,7 @@ See [Updates](#updates-apt-update--apt-upgrade-covers-everything) for what each 
 
 ### E. Test log
 
-Podman containers (`test/container-test.sh`), docker.io/library/ubuntu:24.04 and :26.04, 13 Dec 2026. A container has no systemd and no desktop, so WARP, Superwhisper, the Docker daemon and GNOME settings are skipped (Superwhisper's installer is checked with `--dry-run`). Loops 6 and 7 were added by the user for Docker, k3d, the default browser and btop.
+Podman containers (`test/container-test.sh`), docker.io/library/ubuntu:24.04 and :26.04, 13 Dec 2026. A container has no systemd and no desktop, so WARP, Superwhisper, the Docker daemon and GNOME settings are skipped (Superwhisper's installer is checked with `--dry-run`). Loops 6 to 9 were added by the user for Docker, k3d, the default browser, btop, Simplified Pinyin and the battery charge limit.
 
 | Loop | 24.04 | 26.04 | Fixed after the loop |
 |---|---|---|---|
@@ -475,4 +503,6 @@ Podman containers (`test/container-test.sh`), docker.io/library/ubuntu:24.04 and
 | 5 | 114 passed, 0 failed, 5 skipped; run 1 481 s, run 2 15 s; hook OK, 0 upgradable; `~/.bashrc` unchanged | 114 passed, 0 failed, 5 skipped; run 1 457 s, run 2 19 s; same | nothing. Then added: Docker without sudo during setup, k3d |
 | 6 | 120 passed, 0 failed, 6 skipped; run 1 477 s, run 2 16 s; hook OK, 0 upgradable | 120 passed, 0 failed, 6 skipped; run 1 1272 s (slow mirror), run 2 20 s; same | first attempt: the ChatGPT .deb download failed once on 24.04 (run 2 passed); `fetch` now uses `curl --retry-all-errors`. Then added: Chrome as default browser, btop Activity Monitor |
 | 7 | 128 passed, 0 failed, 6 skipped; run 1 604 s, run 2 18 s; hook OK, 0 upgradable; `~/.bashrc` unchanged | 128 passed, 0 failed, 6 skipped; run 1 723 s, run 2 18 s; same | nothing |
+| 8 | 131 passed, 0 failed, 6 skipped; run 1 485 s, run 2 22 s; hook OK, 0 upgradable; `~/.bashrc` unchanged | 131 passed, 0 failed, 6 skipped; run 1 597 s, run 2 17 s; same | nothing (Simplified Pinyin set without a desktop session). Then added: battery charge limit |
+| 9 | 136 passed, 0 failed, 7 skipped; run 1 559 s, run 2 16 s; hook OK, 0 upgradable; `~/.bashrc` unchanged | 136 passed, 0 failed, 7 skipped; run 1 976 s, run 2 18 s; same | nothing. Battery logic tested against a fake sysfs; the services need systemd and a real battery |
 

@@ -20,7 +20,7 @@ set -uo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-PHASES="base repos apt debs superwhisper user input fonts shell cloudflare desktop nightlight"
+PHASES="base repos apt debs superwhisper user input fonts shell cloudflare desktop nightlight battery"
 AI_ALL="claude-code claude-desktop chatgpt antigravity agy grok codex copilot opencode openmausbot superwhisper gemini cursor"
 AI_DEFAULT="claude-code claude-desktop chatgpt antigravity agy grok codex copilot opencode openmausbot superwhisper"
 AI_APPS=${AI_APPS:-$AI_DEFAULT}
@@ -395,20 +395,21 @@ phase_user() {
 
 # ---------- Phase 1f: Chinese input (Simplified Pinyin, IBus, GNOME default) ----------
 phase_input() {
-  apt_install ibus-libpinyin || return 1
-  if has_desktop; then
-    local cur
-    cur=$(gsettings get org.gnome.desktop.input-sources sources)
-    if [[ $cur != *libpinyin* ]]; then
-      if [[ $cur == "@a(ss) []" || $cur == "[]" ]]; then
-        gsettings set org.gnome.desktop.input-sources sources "[('xkb', 'us'), ('ibus', 'libpinyin')]"
-      else
-        gsettings set org.gnome.desktop.input-sources sources "${cur%]}, ('ibus', 'libpinyin')]"
-      fi
+  # dconf + gsettings pieces are part of Ubuntu Desktop; listed so the phase also works
+  # over SSH, from a TTY or in a container.
+  apt_install ibus-libpinyin dbus-user-session dconf-gsettings-backend gsettings-desktop-schemas libglib2.0-bin || return 1
+  local cur
+  cur=$(gs get org.gnome.desktop.input-sources sources) || return 1
+  if [[ $cur != *libpinyin* ]]; then
+    if [[ $cur == "@a(ss) []" || $cur == "[]" ]]; then
+      gs set org.gnome.desktop.input-sources sources "[('xkb', 'us'), ('ibus', 'libpinyin')]" || return 1
+    else
+      gs set org.gnome.desktop.input-sources sources "${cur%]}, ('ibus', 'libpinyin')]" || return 1
     fi
-  else
-    needs "Chinese input: Settings, Keyboard, Input Sources, add Chinese (Intelligent Pinyin) (no desktop session during install)"
   fi
+  # Simplified characters (简体), not Traditional.
+  gs set com.github.libpinyin.ibus-libpinyin.libpinyin init-simplified-chinese true || return 1
+  log "Chinese input: Intelligent Pinyin (Simplified) added; switch with Super+Space"
 }
 
 # ---------- Phase 1g: fonts (before zsh: Starship and Dracula use Nerd Font glyphs) ----------
@@ -624,6 +625,52 @@ EOF
   fi
 }
 
+# ---------- Phase 6: battery charge limit (80% cap, like Omarchy) ----------
+# battery-limit-apply (root) writes BAT*/charge_control_end_threshold, and UPower's
+# EnableChargeThreshold when supported, so GNOME's "Preserve battery health" switch agrees.
+# The user runs `battery-limit on|off|once|toggle`; sudoers allows only those three helper calls.
+BATTERY_SUDOERS=/etc/sudoers.d/battery-limit
+phase_battery() {
+  local d="$HERE/battery" tmp
+  sudo install -m 755 "$d/battery-limit-apply" /usr/local/sbin/battery-limit-apply || return 1
+  sudo install -m 755 "$d/battery-limit" /usr/local/bin/battery-limit || return 1
+  sudo install -m 644 "$d/battery-limit.service" "$d/battery-limit-once.service" "$d/battery-limit-once.timer" \
+    /etc/systemd/system/ || return 1
+  tmp=$(mktemp)
+  printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/battery-limit-apply on, /usr/local/sbin/battery-limit-apply off, /usr/local/sbin/battery-limit-apply once\n' \
+    "$USER" >"$tmp"
+  if sudo visudo -cqf "$tmp"; then sudo install -o root -g root -m 440 "$tmp" "$BATTERY_SUDOERS"; else rm -f "$tmp"; return 1; fi
+  rm -f "$tmp"
+  # Default mode: cap at 80%. Keep a mode the user already chose.
+  [ -f /var/lib/battery-limit/mode ] || { sudo mkdir -p /var/lib/battery-limit && echo on | sudo tee /var/lib/battery-limit/mode >/dev/null; }
+
+  mkdir -p "$HOME/.local/share/applications"
+  cat >"$HOME/.local/share/applications/battery-limit.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Battery Charge Limit
+Comment=Toggle the 80% battery charge cap (battery-limit toggle)
+Exec=/usr/local/bin/battery-limit toggle
+Icon=battery
+Terminal=false
+Categories=Settings;System;
+EOF
+
+  if ! has_systemd; then
+    warn "no systemd: battery-limit installed, services not enabled (container test)"
+    return 0
+  fi
+  sudo systemctl daemon-reload
+  sudo systemctl enable battery-limit.service battery-limit-once.timer >/dev/null 2>&1 || return 1
+  sudo systemctl start battery-limit-once.timer || return 1
+  if ls /sys/class/power_supply/BAT*/charge_control_end_threshold >/dev/null 2>&1; then
+    sudo systemctl start battery-limit.service || return 1
+    log "battery: $(battery-limit-apply status | tr '\n' ' ')"
+  else
+    log "battery: no battery with a charge limit here; the service applies 80% when one exists"
+  fi
+}
+
 # ---------- Phase 5: night light ----------
 phase_nightlight() {
   has_desktop || return 0   # reported by phase_desktop
@@ -657,6 +704,7 @@ want shell      && step "phase 2: zsh, Oh My Zsh, Dracula, Starship"          ph
 want cloudflare && step "phase 3: Cloudflare WARP (Personal)"                 phase_cloudflare
 want desktop    && step "phase 4: GNOME desktop"                              phase_desktop
 want nightlight && step "phase 5: night light"                                phase_nightlight
+want battery    && step "phase 6: battery charge limit (80% cap)"             phase_battery
 
 log "elapsed: $(( $(date +%s) - started ))s"
 needs "log out and in (or reboot) for new groups, the zsh login shell, input methods and the GPU driver"

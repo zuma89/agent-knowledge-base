@@ -1,0 +1,11 @@
+[Unit]
+Description=Apply the saved battery charge limit (80% cap) at boot and after resume
+After=upower.service suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
+ConditionPathExistsGlob=/sys/class/power_supply/BAT*
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/battery-limit-apply boot
+
+[Install]
+WantedBy=multi-user.target suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target

@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# battery-limit: user command for the 80% battery charge cap (like Omarchy's toggle).
+#   battery-limit            status
+#   battery-limit on         cap at 80%
+#   battery-limit off        charge to 100%
+#   battery-limit once       charge to 100% once, then back to 80% when full
+#   battery-limit toggle     on <-> off (the "Battery Charge Limit" app entry runs this)
+# The root work is done by /usr/local/sbin/battery-limit-apply through a narrow sudoers rule.
+set -uo pipefail
+APPLY=/usr/local/sbin/battery-limit-apply
+
+note() {
+  echo "$1"
+  command -v notify-send >/dev/null 2>&1 && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] &&
+    notify-send -a "Battery" -i battery "Battery charge limit" "$1" 2>/dev/null
+  return 0
+}
+
+run() {
+  local out rc
+  out=$(sudo -n "$APPLY" "$1" 2>&1); rc=$?
+  case $rc in
+    0) ;;
+    3) note "No battery with a charge limit on this machine."; return 3 ;;
+    *) note "Could not change the charge limit: ${out:-sudo -n $APPLY $1 failed}"; return $rc ;;
+  esac
+  case $1 in
+    on)   note "Charging stops at 80%." ;;
+    off)  note "Charging to 100%." ;;
+    once) note "Charging to 100% this time; back to 80% when full." ;;
+  esac
+}
+
+case ${1:-status} in
+  status) "$APPLY" status ;;
+  on|off|once) run "$1" ;;
+  toggle)
+    if [ "$("$APPLY" status | sed -n 's/^mode: //p')" = on ]; then run off; else run on; fi
+    ;;
+  *) echo "usage: battery-limit [status|on|off|once|toggle]" >&2; exit 2 ;;
+esac

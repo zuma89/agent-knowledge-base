@@ -142,12 +142,38 @@ else
   skip "no kube contexts yet (run login.sh)"
 fi
 
+log "Chinese input (Simplified Pinyin)"
+check "pinyin input source"          sh -c 'gs() { if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then gsettings "$@"; else dbus-run-session -- gsettings "$@" 2>/dev/null; fi; }; gs get org.gnome.desktop.input-sources sources | grep -q "(.ibus., .libpinyin.)"'
+check "pinyin set to Simplified"     sh -c 'gs() { if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then gsettings "$@"; else dbus-run-session -- gsettings "$@" 2>/dev/null; fi; }; [ "$(gs get com.github.libpinyin.ibus-libpinyin.libpinyin init-simplified-chinese)" = true ]'
+check "Chinese font (Noto CJK SC)"   sh -c 'fc-list :lang=zh-cn family | grep -q "Noto Sans CJK SC"'
+
+log "Battery charge limit (80% cap)"
+check "battery-limit commands"       sh -c 'test -x /usr/local/sbin/battery-limit-apply && test -x /usr/local/bin/battery-limit'
+check "battery sudoers rule valid"   sudo visudo -cqf /etc/sudoers.d/battery-limit
+check "battery sudoers is narrow"    sh -c 'sudo cat /etc/sudoers.d/battery-limit | grep -q "battery-limit-apply on, /usr/local/sbin/battery-limit-apply off, /usr/local/sbin/battery-limit-apply once$"'
+check "battery app entry"            grep -q '^Exec=/usr/local/bin/battery-limit toggle' "$HOME/.local/share/applications/battery-limit.desktop"
+# Logic test against a fake sysfs (a container has no battery): on, off, once, then back to on when full.
+check "battery logic (fake sysfs)"   sh -c 't=$(mktemp -d) && mkdir -p "$t/s/BAT0" && echo 100 >"$t/s/BAT0/charge_control_end_threshold" && echo Charging >"$t/s/BAT0/status" && echo 50 >"$t/s/BAT0/capacity" &&
+  a() { BATTERY_SYSFS="$t/s" BATTERY_STATE="$t/st" /usr/local/sbin/battery-limit-apply "$@"; } && f="$t/s/BAT0/charge_control_end_threshold" &&
+  a boot && [ "$(cat "$f")" = 80 ] && a off && [ "$(cat "$f")" = 100 ] && a once && a check && [ "$(cat "$f")" = 100 ] &&
+  echo Full >"$t/s/BAT0/status" && a check && [ "$(cat "$f")" = 80 ] && [ "$(cat "$t/st/mode")" = on ]; r=$?; rm -rf "$t"; exit $r'
+if has_systemd; then
+  check "battery-limit.service enabled" systemctl is-enabled battery-limit.service
+  check "battery once-timer active"     systemctl is-active battery-limit-once.timer
+  if ls /sys/class/power_supply/BAT*/charge_control_end_threshold >/dev/null 2>&1; then
+    check "battery threshold matches mode" sh -c 'm=$(cat /var/lib/battery-limit/mode); e=$(cat /sys/class/power_supply/BAT*/charge_control_end_threshold | head -1); { [ "$m" = on ] && [ "$e" = 80 ]; } || { [ "$m" != on ] && [ "$e" = 100 ]; }'
+  else
+    skip "battery threshold (no battery with charge_control_end_threshold)"
+  fi
+else
+  skip "battery services (no systemd)"
+fi
+
 log "Desktop"
 check "Cloudflare launcher" test -f "$HOME/.local/share/applications/cloudflare-manager-gui.desktop"
 if has_desktop; then
   check "natural scroll (touchpad)" sh -c '[ "$(gsettings get org.gnome.desktop.peripherals.touchpad natural-scroll)" = true ]'
   check "night light 4000 K"        sh -c '[ "$(gsettings get org.gnome.settings-daemon.plugins.color night-light-temperature)" = "uint32 4000" ]'
-  check "pinyin input source"       sh -c 'gsettings get org.gnome.desktop.input-sources sources | grep -q libpinyin'
   check "monospace font is Nerd Font" sh -c 'gsettings get org.gnome.desktop.interface monospace-font-name | grep -q "Nerd Font"'
   check "Super+Alt+C shortcut"      sh -c 'gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings | grep -q cloudflare-manager'
 else

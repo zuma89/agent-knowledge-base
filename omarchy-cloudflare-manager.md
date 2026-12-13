@@ -4,7 +4,7 @@
 **Machine:** Lenovo laptop, Omarchy 4.5.0-3 (Arch-based), Hyprland 0.56.2 (Lua config), Quickshell bar, Singapore timezone
 **Purpose:** Record what was built, how it works, and every step needed to rebuild it from scratch if the machine is lost or reinstalled.
 
-The older, Pop!_OS-era notes live in `personal-cloudflare-warp-handover.md` in this repo. This document supersedes it for the Omarchy machine.
+The older, Pop!_OS-era notes are in `personal-cloudflare-warp-handover.md`, kept locally and not in this repo (handover files are gitignored). This document supersedes it for the Omarchy machine.
 
 All working source files are copied into `omarchy-cloudflare-manager-files/` next to this document. When rebuilding, copy from there instead of retyping. That folder deliberately contains **no secrets**.
 

@@ -1,3 +1,5 @@
 # Large vendor binaries: keep local, never commit
 *.AppImage
 .test-logs/
+# Handover notes: local only, never commit or push
+*handover*.md
