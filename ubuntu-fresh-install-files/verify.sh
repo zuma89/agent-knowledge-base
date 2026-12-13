@@ -35,7 +35,7 @@ check "apt update is clean" sh -c '! sudo apt-get update 2>&1 | grep -E "^(W|E):
 log "apt packages"
 for p in 1password 1password-cli google-cloud-cli google-cloud-cli-gke-gcloud-auth-plugin kubectl kubectx gh \
          tofu vault mongodb-mongosh postgresql-client redis-tools screen wireguard-tools cloudflare-warp \
-         python3-gi gir1.2-adw-1 ibus-libpinyin minisign google-chrome-stable brave-browser brave-origin \
+         python3-gi gir1.2-adw-1 ibus-libpinyin minisign google-chrome-stable brave-browser brave-origin slack-desktop \
          zsh zsh-autosuggestions zsh-syntax-highlighting; do
   check "dpkg: $p" pkg_ok "$p"
 done
@@ -63,6 +63,11 @@ check "node from nvm"            sh -c 'case "$(command -v node)" in "$HOME"/.nv
 check "npm from nvm"             sh -c 'case "$(command -v npm)" in "$HOME"/.nvm/*) ;; *) exit 1 ;; esac'
 check "no apt nodejs/npm"        sh -c '! dpkg -l nodejs npm 2>/dev/null | grep -q "^ii"'
 check "nvm default is LTS"       sh -c '. "$HOME/.nvm/nvm.sh" && nvm alias default | grep -q "lts/"'
+
+log "Slack"
+check "command: slack"                    have slack
+check "apt tracks Slack from its repo"    sh -c 'apt-cache policy slack-desktop | grep -q packagecloud.io/slacktechnologies'
+check "Slack cron adds no second source"  sh -c '[ ! -e /etc/apt/sources.list.d/slack.list ] && [ ! -e /etc/apt/trusted.gpg.d/slack-desktop.gpg ] && [ ! -e /etc/apt/trusted.gpg.d/packagecloud.gpg ] && grep -q "repo_add_once=\"false\"" /etc/default/slack'
 
 log "Activity Monitor (btop)"
 check "command: btop"                have btop
