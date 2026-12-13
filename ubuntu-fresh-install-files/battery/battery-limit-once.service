@@ -1,0 +1,7 @@
+[Unit]
+Description=Restore the 80% battery cap after a one-time full charge
+ConditionPathExistsGlob=/sys/class/power_supply/BAT*
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/battery-limit-apply check
