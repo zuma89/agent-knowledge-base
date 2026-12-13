@@ -533,7 +533,7 @@ See [Updates](#updates-apt-update--apt-upgrade-covers-everything) for what each 
 
 ### E. Test log
 
-Podman containers (`test/container-test.sh`), docker.io/library/ubuntu:24.04 and :26.04, 13 Dec 2026. A container has no systemd and no desktop, so WARP, Superwhisper, the Docker daemon and GNOME settings are skipped (Superwhisper's installer is checked with `--dry-run`). Loops 6 to 10 were added by the user for Docker, k3d, the default browser, btop, Simplified Pinyin, the battery charge limit and Slack.
+Podman containers (`test/container-test.sh`), docker.io/library/ubuntu:24.04 and :26.04, 13 Dec 2026. A container has no systemd and no desktop, so WARP, Superwhisper, the Docker daemon and GNOME settings are skipped (Superwhisper's installer is checked with `--dry-run`). Loops 6 to 10 were added by the user for Docker, k3d, the default browser, btop, Simplified Pinyin, the battery charge limit and Slack. **From 14 Dec 2026, tests run on 26.04 only** (the release in use); `test/container-test.sh` defaults to it. 24.04 stays supported by the scripts but is no longer tested.
 
 | Loop | 24.04 | 26.04 | Fixed after the loop |
 |---|---|---|---|
