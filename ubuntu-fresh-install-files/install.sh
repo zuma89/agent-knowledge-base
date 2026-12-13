@@ -157,6 +157,12 @@ phase_repos() {
     https://cli.github.com/packages stable main || rc=1
   add_repo brave-browser https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg \
     https://brave-browser-apt-release.s3.brave.com/ stable main || rc=1
+  # Slack: its /etc/cron.daily/slack would add a second source for the same URL (one-line format)
+  # plus globally trusted keys in /etc/apt/trusted.gpg.d, which conflicts with this Signed-By entry.
+  # /etc/default/slack turns that off; apt updates Slack from this source.
+  printf '%s\n' 'repo_add_once="false"' 'repo_reenable_on_distupgrade="false"' | sudo tee /etc/default/slack >/dev/null
+  add_repo slack https://packagecloud.io/slacktechnologies/slack/gpgkey \
+    https://packagecloud.io/slacktechnologies/slack/debian/ jessie main || rc=1
   add_repo opentofu https://get.opentofu.org/opentofu.gpg,https://packages.opentofu.org/opentofu/tofu/gpgkey \
     https://packages.opentofu.org/opentofu/tofu/any/ any main || rc=1
 
@@ -185,7 +191,7 @@ phase_apt() {
   local p=(
     1password 1password-cli
     google-cloud-cli google-cloud-cli-gke-gcloud-auth-plugin kubectl kubectx
-    brave-browser brave-origin
+    brave-browser brave-origin slack-desktop
     gh tofu vault mongodb-mongosh postgresql-client redis-tools screen
     wireguard-tools cloudflare-warp
     python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 pkexec

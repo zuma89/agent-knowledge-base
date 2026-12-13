@@ -81,7 +81,7 @@ Avoid snaps, except Firefox, which Ubuntu ships as one. Avoid `npm -g` unless np
 
 | What | Updated by |
 |---|---|
-| Ubuntu packages, vendor repos (1Password, gcloud, kubectl, Brave, gh, tofu, vault, mongosh, WARP, Docker, **Claude Code**) | their apt repos |
+| Ubuntu packages, vendor repos (1Password, gcloud, kubectl, Brave, **Slack**, gh, tofu, vault, mongosh, WARP, Docker, **Claude Code**) | their apt repos |
 | Chrome, **Claude desktop**, **ChatGPT** | the repos their .debs added |
 | **Antigravity**, OpenMausBot, Compass, Elasticvue, moomoo, WeChat, Cursor (opt-in), **Go**, Nerd Fonts, Starship, terragrunt, wgcf, caligula, k3d | the local extras repo: `APT::Update::Pre-Invoke` runs `ubuntu-extras-update repo` before apt reads the lists |
 | nvm Node LTS (and global npm packages), rustup, uv and cqlsh, Grok Build, opencode, Copilot CLI, **Superwhisper**, Oh My Zsh and the Dracula theme | `APT::Update::Post-Invoke-Success` runs `ubuntu-extras-update user` for the user who ran `sudo apt update` |
@@ -129,6 +129,7 @@ Each repo gets its own keyring in `/etc/apt/keyrings/<name>.gpg` and a deb822 `/
 | 1password | `https://downloads.1password.com/linux/keys/1password.asc` | `https://downloads.1password.com/linux/debian/amd64 stable main` | `1password`, `1password-cli` (plus the debsig policy) |
 | google-cloud-sdk | `https://packages.cloud.google.com/apt/doc/apt-key.gpg` | `https://packages.cloud.google.com/apt cloud-sdk main` | `google-cloud-cli`, `google-cloud-cli-gke-gcloud-auth-plugin`, `kubectl` |
 | brave-browser | `https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg` | `https://brave-browser-apt-release.s3.brave.com/ stable main` | `brave-browser`, `brave-origin` |
+| slack | `https://packagecloud.io/slacktechnologies/slack/gpgkey` | `https://packagecloud.io/slacktechnologies/slack/debian/ jessie main` | `slack-desktop` (Slack's own repo; the suite is named `jessie` for every release) |
 | github-cli | `https://cli.github.com/packages/githubcli-archive-keyring.gpg` | `https://cli.github.com/packages stable main` | `gh` |
 | opentofu | `https://get.opentofu.org/opentofu.gpg` + `https://packages.opentofu.org/opentofu/tofu/gpgkey` | `https://packages.opentofu.org/opentofu/tofu/any/ any main` | `tofu` |
 | hashicorp | `https://apt.releases.hashicorp.com/gpg` | `https://apt.releases.hashicorp.com <codename> main` | `vault` |
@@ -164,7 +165,7 @@ The same phase sets up the local extras repo:
 
 ```
 1password 1password-cli google-cloud-cli google-cloud-cli-gke-gcloud-auth-plugin kubectl kubectx
-brave-browser brave-origin gh tofu vault mongodb-mongosh postgresql-client redis-tools screen wireguard-tools cloudflare-warp
+brave-browser brave-origin slack-desktop gh tofu vault mongodb-mongosh postgresql-client redis-tools screen wireguard-tools cloudflare-warp
 python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 pkexec ibus-libpinyin minisign
 zsh zsh-autosuggestions zsh-syntax-highlighting fontconfig fonts-noto-cjk fonts-noto-color-emoji fonts-firacode
 claude-code
@@ -180,6 +181,7 @@ Mapping from the Omarchy runbook:
 - `valkey` becomes `redis-tools` (`redis-cli`).
 - `kubectl` comes from Google's repo, so it matches gcloud.
 - Brave and Brave Origin come from Brave's own repo (the reference machine has `brave-bin`). Chrome stays the default browser.
+- **Slack** comes from Slack's own apt repo. The package ships `/etc/cron.daily/slack`, which would add a second, one-line source for the same URL and put Slack's keys in `/etc/apt/trusted.gpg.d` (trusted for every repo). Two entries for one URL with different `Signed-By` values make `apt update` fail. So phase 1a writes `/etc/default/slack` with `repo_add_once="false"` and `repo_reenable_on_distupgrade="false"` before the install, and the cron job leaves apt alone.
 - `python3-gi`, `gir1.2-gtk-4.0` and `gir1.2-adw-1` are for the Cloudflare manager GUI.
 - `minisign` lets the Superwhisper installer check the release signature, not only its SHA-256.
 - moomoo's postinst runs `update-desktop-database ~/.local/share/applications` as the sudo user, so the script creates that folder first. It also opens TCP 8080 in ufw; the script closes it again (Reference B).
@@ -433,7 +435,7 @@ ffstack and seed-ff are next. They come after this step because they need the SS
 | opencode | `opencode auth login` |
 | Gemini (opt-in) | `gemini` (first run) |
 
-The desktop apps sign in on first start: 1Password, Claude, ChatGPT, Antigravity, OpenMausBot, Steam, WeChat and moomoo.
+The desktop apps sign in on first start: 1Password, Claude, ChatGPT, Slack, Antigravity, OpenMausBot, Steam, WeChat and moomoo.
 
 ## Phase 7. Verification
 
@@ -492,7 +494,7 @@ See [Updates](#updates-apt-update--apt-upgrade-covers-everything) for what each 
 
 ### E. Test log
 
-Podman containers (`test/container-test.sh`), docker.io/library/ubuntu:24.04 and :26.04, 13 Dec 2026. A container has no systemd and no desktop, so WARP, Superwhisper, the Docker daemon and GNOME settings are skipped (Superwhisper's installer is checked with `--dry-run`). Loops 6 to 9 were added by the user for Docker, k3d, the default browser, btop, Simplified Pinyin and the battery charge limit.
+Podman containers (`test/container-test.sh`), docker.io/library/ubuntu:24.04 and :26.04, 13 Dec 2026. A container has no systemd and no desktop, so WARP, Superwhisper, the Docker daemon and GNOME settings are skipped (Superwhisper's installer is checked with `--dry-run`). Loops 6 to 10 were added by the user for Docker, k3d, the default browser, btop, Simplified Pinyin, the battery charge limit and Slack.
 
 | Loop | 24.04 | 26.04 | Fixed after the loop |
 |---|---|---|---|
@@ -505,4 +507,5 @@ Podman containers (`test/container-test.sh`), docker.io/library/ubuntu:24.04 and
 | 7 | 128 passed, 0 failed, 6 skipped; run 1 604 s, run 2 18 s; hook OK, 0 upgradable; `~/.bashrc` unchanged | 128 passed, 0 failed, 6 skipped; run 1 723 s, run 2 18 s; same | nothing |
 | 8 | 131 passed, 0 failed, 6 skipped; run 1 485 s, run 2 22 s; hook OK, 0 upgradable; `~/.bashrc` unchanged | 131 passed, 0 failed, 6 skipped; run 1 597 s, run 2 17 s; same | nothing (Simplified Pinyin set without a desktop session). Then added: battery charge limit |
 | 9 | 136 passed, 0 failed, 7 skipped; run 1 559 s, run 2 16 s; hook OK, 0 upgradable; `~/.bashrc` unchanged | 136 passed, 0 failed, 7 skipped; run 1 976 s, run 2 18 s; same | nothing. Battery logic tested against a fake sysfs; the services need systemd and a real battery |
+| 10 | 140 passed, 0 failed, 7 skipped; run 1 716 s, run 2 20 s; hook OK, 0 upgradable; `~/.bashrc` unchanged | 140 passed, 0 failed, 7 skipped; run 1 503 s, run 2 23 s; same | nothing. Added Slack (apt repo; cron repo writer disabled) |
 
