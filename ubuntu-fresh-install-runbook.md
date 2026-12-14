@@ -373,7 +373,7 @@ These are the same files and design as Omarchy phase 3. The full detail is in `o
 2. Enables `systemd-resolved`. It is the default on Ubuntu Desktop.
 3. Passes the WARP Terms of Service gate (`printf 'y\n' | script -qc 'warp-cli registration show' /dev/null`).
 4. Runs `wgcf register` and `wgcf generate` in `~/wgcf`. It replaces the `DNS =` line with `resolvectl` `PostUp`/`PreDown` hooks and installs the profile as `/etc/wireguard/wgcf-personal.conf` (mode 600). It brings the tunnel up, checks `warp=on`, and brings it down again.
-5. Enables `wg-quick@wgcf-personal` at boot and disables `warp-svc` at boot.
+5. Disables `wg-quick@wgcf-personal` and `warp-svc` at boot (Personal WARP is started by hand or from the WARP toggle).
 
 On GNOME, Polkit's own agent answers `pkexec`. The GUI uses GTK4/libadwaita. Without Omarchy, it uses its built-in default colours.
 

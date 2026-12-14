@@ -133,7 +133,7 @@ log "Cloudflare"
 check "privileged helper root-owned 755" sh -c '[ "$(stat -c "%U:%a" /usr/local/libexec/cloudflare-manager-privileged)" = root:755 ]'
 if has_systemd; then
   check "systemd-resolved active"        systemctl is-active systemd-resolved
-  check "wg-quick@wgcf-personal enabled" enabled wg-quick@wgcf-personal enabled
+  check "wg-quick@wgcf-personal disabled" enabled wg-quick@wgcf-personal disabled
   check "warp-svc disabled at boot"      enabled warp-svc disabled
   check "cloudflare-manager status"      cloudflare-manager status
 else

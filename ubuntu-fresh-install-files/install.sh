@@ -529,9 +529,12 @@ phase_cloudflare() {
     [ -f wgcf-profile.conf ] || wgcf generate || exit 1
     if ! grep -q '^PostUp = resolvectl' wgcf-profile.conf; then
       sed -i -e '/^DNS = /d' \
-        -e '/^\[Interface\]/a PostUp = resolvectl dns %i 1.1.1.1 1.0.0.1\nPostUp = resolvectl domain %i ~.\nPreDown = resolvectl revert %i' \
+        -e '/^\[Interface\]/a PostUp = resolvectl dns %i 1.1.1.1 1.0.0.1\nPostUp = resolvectl domain %i ~.' \
         wgcf-profile.conf
     fi
+    # No "resolvectl revert" on down: Ubuntu 26.04's wg-quick AppArmor profile denies RevertLink,
+    # which aborts wg-quick down. resolved drops the link's DNS when wg-quick deletes the interface.
+    sed -i '/^PreDown = resolvectl revert/d' wgcf-profile.conf
     sudo install -o root -g root -m 600 wgcf-profile.conf /etc/wireguard/wgcf-personal.conf
   ) || return 1
 
@@ -544,7 +547,8 @@ phase_cloudflare() {
       return 1
     fi
   fi
-  sudo systemctl enable wg-quick@wgcf-personal.service || return 1
+  # Personal WARP does not start at boot: start it from the WARP toggle or `cloudflare-manager connect personal`.
+  sudo systemctl disable wg-quick@wgcf-personal.service || return 1
   # Resting state: warp-svc off at boot. login.sh starts it for the Fireflies team registration.
   sudo systemctl disable --now warp-svc 2>/dev/null || true
 }
@@ -622,6 +626,18 @@ EOF
   fi
   gsettings set org.gnome.desktop.peripherals.touchpad natural-scroll true
   gsettings set org.gnome.desktop.peripherals.mouse natural-scroll true
+  # Ambient light sensor auto-brightness makes the backlight jump on its own; keep brightness manual.
+  gsettings set org.gnome.settings-daemon.plugins.power ambient-enabled false
+  # Quick Settings toggle (Wi-Fi/Bluetooth area) to switch Personal/Fireflies WARP.
+  # GNOME on Wayland only discovers a new extension after the next login; the uuid is enabled now.
+  local ext=cloudflare-warp-toggle@local exts
+  install -d "$HOME/.local/share/gnome-shell/extensions/$ext"
+  cp -f "$HERE/gnome-extension/$ext/"* "$HOME/.local/share/gnome-shell/extensions/$ext/"
+  exts=$(gsettings get org.gnome.shell enabled-extensions)
+  if [[ $exts != *"'$ext'"* ]]; then
+    if [[ $exts == "@as []" || $exts == "[]" ]]; then exts="['$ext']"; else exts="${exts%]}, '$ext']"; fi
+    gsettings set org.gnome.shell enabled-extensions "$exts"
+  fi
   add_keybinding cloudflare-manager "Cloudflare manager" "$HOME/.local/bin/cloudflare-manager-gui" "<Super><Alt>c"
   add_keybinding claude-code "Claude Code" "$(terminal_cmd claude)" "<Super><Shift>a"
   add_keybinding activity-monitor "Activity Monitor" "$(terminal_cmd btop)" "<Super><Shift>t"
