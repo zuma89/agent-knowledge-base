@@ -75,7 +75,7 @@ You can also run the steps one at a time:
 
 To run the parts that need a desktop session again from a desktop terminal: `./install.sh --only superwhisper,desktop,nightlight,input,fonts,shell`.
 
-**Choosing AI apps:** set `AI_APPS` to a space-separated list. Default: `claude-code claude-desktop chatgpt antigravity agy grok codex copilot opencode openmausbot superwhisper`. Off by default: `gemini` and `cursor`. Example: `AI_APPS="claude-code claude-desktop agy grok" ./install.sh`.
+**Choosing AI apps:** set `AI_APPS` to a space-separated list. Default: `claude-code claude-desktop chatgpt antigravity agy grok codex copilot opencode openmausbot superwhisper cursor`. Off by default: `gemini`. Example: `AI_APPS="claude-code claude-desktop agy grok" ./install.sh`.
 
 **Other switches:** `WITH_STEAM=0` skips Steam and the i386 architecture. `WITH_DOCKER=0` skips Docker Engine.
 
@@ -192,7 +192,7 @@ The same phase sets up the local extras repo:
 | Elasticvue | `elasticvue` | GitHub `cars10/elasticvue` release `.deb` |
 | moomoo | `moomoo` | newest `moomoo_desktop_<ver>_amd64.deb` linked from `https://www.moomoo.com/download/linux` |
 | WeChat | `wechat` | `https://dldir1v6.qq.com/weixin/Universal/Linux/WeChatLinux_x86_64.deb` (unversioned URL: fetched again when its ETag changes) |
-| Cursor editor (opt-in `cursor`) | `cursor` | `https://api2.cursor.sh/updates/download/golden/linux-x64-deb/cursor/latest` |
+| Cursor editor (`cursor`) | `cursor` | `https://api2.cursor.sh/updates/download/golden/linux-x64-deb/cursor/latest` |
 | **Go** | `go-official` | go.dev tarball, version and SHA-256 from `https://go.dev/dl/?mode=json`, unpacked to `/usr/lib/go-official`, `/usr/bin/go` and `/usr/bin/gofmt` linked. Conflicts with Ubuntu's `golang-go`. |
 | Nerd Fonts | `fonts-nerd-local` | newest `ryanoasis/nerd-fonts` release: JetBrainsMono, FiraCode, Meslo, in `/usr/share/fonts/truetype/nerd-fonts/` |
 | Starship | `starship-bin` | GitHub `starship/starship` release `starship-x86_64-unknown-linux-gnu.tar.gz`, in `/usr/bin` (noble has no `starship` package) |
@@ -209,7 +209,7 @@ python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 pkexec ibus-libpinyin minisign
 zsh zsh-autosuggestions zsh-syntax-highlighting fontconfig fonts-noto-cjk fonts-noto-color-emoji fonts-firacode
 claude-code
 mongodb-compass elasticvue moomoo wechat go-official terragrunt-bin wgcf-bin caligula-bin starship-bin fonts-nerd-local k3d-bin
-antigravity openmausbot   (extras repo; cursor when opted in)
+antigravity openmausbot   (extras repo; cursor is in the default set)
 docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin acl
 systemd-resolved   (real machine only)
 steam-installer    (debconf licence answered in advance)

@@ -22,7 +22,7 @@ set -uo pipefail
 
 PHASES="base repos apt debs superwhisper user input fonts shell cloudflare desktop nightlight battery"
 AI_ALL="claude-code claude-desktop chatgpt antigravity agy grok codex copilot opencode openmausbot superwhisper gemini cursor"
-AI_DEFAULT="claude-code claude-desktop chatgpt antigravity agy grok codex copilot opencode openmausbot superwhisper"
+AI_DEFAULT="claude-code claude-desktop chatgpt antigravity agy grok codex copilot opencode openmausbot superwhisper cursor"
 AI_APPS=${AI_APPS:-$AI_DEFAULT}
 WITH_STEAM=${WITH_STEAM:-1}
 WITH_DOCKER=${WITH_DOCKER:-1}
