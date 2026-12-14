@@ -70,6 +70,7 @@ Then tell the user in chat what to do in that window:
 - **gcloud:** paste the code from the browser;
 - **Fireflies WARP:** sign in, in the browser;
 - **GitHub:** sign in with the browser device flow;
+- **GitHub (personal):** sign in as the personal account in the browser (not the work one);
 - **1Password:** add the account;
 - **AI CLIs:** answer y or n for each CLI.
 
@@ -79,7 +80,7 @@ Wait for the marker file in the background:
 until [ -f ~/.cache/ubuntu-fresh-install/login.done ]; do sleep 5; done; cat ~/.cache/ubuntu-fresh-install/login.done
 ```
 
-It holds `login.sh`'s exit code. If it is not 0, ask which login they skipped, and offer `./open-login.sh --only <name>` (names: `gcloud,kube,warp,github,op,ai`).
+It holds `login.sh`'s exit code. If it is not 0, ask which login they skipped, and offer `./open-login.sh --only <name>` (names: `gcloud,kube,warp,github,github-personal,op,ai`).
 
 ## 5. Verify
 

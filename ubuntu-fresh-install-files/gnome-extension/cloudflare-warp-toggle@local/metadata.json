@@ -1,0 +1,7 @@
+{
+  "uuid": "cloudflare-warp-toggle@local",
+  "name": "Cloudflare WARP toggle",
+  "description": "Quick Settings toggle (next to Wi-Fi and Bluetooth) to switch between Personal and Fireflies WARP via cloudflare-manager.",
+  "shell-version": ["48", "49", "50"],
+  "version": 1
+}

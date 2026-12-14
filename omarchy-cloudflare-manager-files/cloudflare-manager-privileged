@@ -43,7 +43,10 @@ case "${1:-}" in
             # Fireflies tunnel, so Personal may start. If the daemon runs, it must
             # report Disconnected first.
             if [[ "$(/usr/bin/systemctl is-active warp-svc.service || true)" == "active" ]]; then
-                if ! WARP_STATUS="$(/usr/bin/runuser -u "$PKEXEC_UID" -- /usr/bin/warp-cli status 2>&1)"; then
+                # pkexec sets HOME=/root, where the WARP ToS is not accepted: run as the caller with their HOME.
+                CALLER="$(/usr/bin/id -nu "$PKEXEC_UID")"
+                CALLER_HOME="$(/usr/bin/getent passwd "$CALLER" | /usr/bin/cut -d: -f6)"
+                if ! WARP_STATUS="$(/usr/sbin/runuser -u "$CALLER" -- /usr/bin/env HOME="$CALLER_HOME" /usr/bin/warp-cli status 2>&1)"; then
                     echo "Cannot verify Cloudflare WARP state; refusing to start Personal WARP." >&2
                     exit 1
                 fi
