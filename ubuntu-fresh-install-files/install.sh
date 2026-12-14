@@ -198,6 +198,7 @@ phase_apt() {
     ibus-libpinyin minisign
     zsh zsh-autosuggestions zsh-syntax-highlighting
     fontconfig fonts-noto-cjk fonts-noto-color-emoji fonts-firacode
+    libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-cursor0  # moomoo: Qt xcb plugin (the app aborts without them)
   )
   # shellcheck disable=SC2207
   p+=($(extras_packages))
