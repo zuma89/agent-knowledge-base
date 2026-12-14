@@ -597,19 +597,6 @@ terminal_cmd() {
 
 phase_desktop() {
   mkdir -p "$HOME/.local/share/applications"
-  # Grok Build is a CLI with no launcher of its own: add one that opens it in a terminal.
-  if ai grok; then
-    cat >"$HOME/.local/share/applications/grok-build.desktop" <<EOF
-[Desktop Entry]
-Type=Application
-Name=Grok Build
-Comment=Grok Build (xAI coding agent) in a terminal
-Exec=$(terminal_cmd "$HOME/.local/bin/grok")
-Icon=utilities-terminal
-Terminal=false
-Categories=Development;
-EOF
-  fi
   cat >"$HOME/.local/share/applications/cloudflare-manager-gui.desktop" <<EOF
 [Desktop Entry]
 Type=Application
