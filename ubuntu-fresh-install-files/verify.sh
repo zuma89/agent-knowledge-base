@@ -99,7 +99,7 @@ check "no apt golang"            sh -c '! dpkg -l "golang-go" 2>/dev/null | grep
 log "AI apps"
 for c in claude agy grok cursor-agent codex copilot opencode; do check "cli: $c" have "$c"; done
 check "Claude Code from Anthropic apt repo" sh -c 'pkg_ok() { dpkg-query -W -f="\${Status}" "$1" 2>/dev/null | grep -q "ok installed"; }; pkg_ok claude-code && [ "$(command -v claude)" = /usr/bin/claude ]'
-for p in claude-desktop chatgpt antigravity openmausbot; do check "dpkg: $p" pkg_ok "$p"; done
+for p in claude-desktop chatgpt antigravity openmausbot cursor; do check "dpkg: $p" pkg_ok "$p"; done
 check "Claude desktop apt repo registered" sh -c 'grep -rqs downloads.claude.ai/claude-desktop /etc/apt/sources.list.d/'
 check "ChatGPT apt repo registered" sh -c 'grep -rqs persistent.oaistatic.com /etc/apt/sources.list.d/'
 if systemctl --user show-environment >/dev/null 2>&1; then
@@ -112,7 +112,7 @@ fi
 
 log "Versions"
 for c in claude agy grok codex copilot opencode; do have "$c" && ver "$c" "$c" --version; done
-for p in claude-desktop chatgpt antigravity openmausbot; do pkg_ok "$p" && ver "$p" pkg_ver "$p"; done
+for p in claude-desktop chatgpt antigravity openmausbot cursor; do pkg_ok "$p" && ver "$p" pkg_ver "$p"; done
 ver node node -v; ver go go version; ver rustc rustc --version; ver tofu tofu version; ver terragrunt terragrunt --version
 ver vault vault version; ver mongosh mongosh --version; ver psql psql --version; ver kubectl kubectl version --client
 
