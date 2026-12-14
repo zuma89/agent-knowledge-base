@@ -1,0 +1,9 @@
+[Unit]
+Description=Remove any leftover time-limited passwordless sudo grant at boot
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/rm -f /etc/sudoers.d/90-claude-bootstrap /run/sudo-window.state
+
+[Install]
+WantedBy=multi-user.target

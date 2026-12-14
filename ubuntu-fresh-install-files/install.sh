@@ -629,16 +629,24 @@ EOF
   gsettings set org.gnome.desktop.peripherals.mouse natural-scroll true
   # Ambient light sensor auto-brightness makes the backlight jump on its own; keep brightness manual.
   gsettings set org.gnome.settings-daemon.plugins.power ambient-enabled false
-  # Quick Settings toggle (Wi-Fi/Bluetooth area) to switch Personal/Fireflies WARP.
-  # GNOME on Wayland only discovers a new extension after the next login; the uuid is enabled now.
-  local ext=cloudflare-warp-toggle@local exts
-  install -d "$HOME/.local/share/gnome-shell/extensions/$ext"
-  cp -f "$HERE/gnome-extension/$ext/"* "$HOME/.local/share/gnome-shell/extensions/$ext/"
-  exts=$(gsettings get org.gnome.shell enabled-extensions)
-  if [[ $exts != *"'$ext'"* ]]; then
-    if [[ $exts == "@as []" || $exts == "[]" ]]; then exts="['$ext']"; else exts="${exts%]}, '$ext']"; fi
-    gsettings set org.gnome.shell enabled-extensions "$exts"
-  fi
+  # Quick Settings toggles (Wi-Fi/Bluetooth area): Personal/Fireflies WARP, and time-limited
+  # passwordless sudo. GNOME on Wayland only discovers a new extension after the next login;
+  # the uuids are enabled now.
+  local ext exts
+  for ext in cloudflare-warp-toggle@local sudo-window-toggle@local; do
+    install -d "$HOME/.local/share/gnome-shell/extensions/$ext"
+    cp -f "$HERE/gnome-extension/$ext/"* "$HOME/.local/share/gnome-shell/extensions/$ext/"
+    exts=$(gsettings get org.gnome.shell enabled-extensions)
+    if [[ $exts != *"'$ext'"* ]]; then
+      if [[ $exts == "@as []" || $exts == "[]" ]]; then exts="['$ext']"; else exts="${exts%]}, '$ext']"; fi
+      gsettings set org.gnome.shell enabled-extensions "$exts"
+    fi
+  done
+  # Root side of the sudo toggle: the helper, and a boot unit that clears any leftover grant.
+  sudo install -d /usr/local/libexec
+  sudo install -o root -g root -m 755 "$HERE/sudo-window/sudo-window-privileged" /usr/local/libexec/sudo-window-privileged
+  sudo install -o root -g root -m 644 "$HERE/sudo-window/sudo-window-cleanup.service" /etc/systemd/system/sudo-window-cleanup.service
+  has_systemd && sudo systemctl enable sudo-window-cleanup.service
   add_keybinding cloudflare-manager "Cloudflare manager" "$HOME/.local/bin/cloudflare-manager-gui" "<Super><Alt>c"
   add_keybinding claude-code "Claude Code" "$(terminal_cmd claude)" "<Super><Shift>a"
   add_keybinding activity-monitor "Activity Monitor" "$(terminal_cmd btop)" "<Super><Shift>t"
