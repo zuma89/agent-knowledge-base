@@ -1,0 +1,59 @@
+#!/usr/bin/bash
+# Time-limited passwordless sudo for the invoking user, driven by the GNOME Quick Settings toggle.
+#   sudo-window-privileged on [minutes]   (via pkexec) grant for 1-1440 minutes (default 60)
+#   sudo-window-privileged off            (via sudo -n while the grant is active, or pkexec) revoke now
+# The grant is /etc/sudoers.d/90-claude-bootstrap, the same file bootstrap.sh/teardown.sh use.
+# A transient systemd timer removes it when the time is up; sudo-window-cleanup.service removes
+# it at boot (a transient timer does not survive a reboot). /run/sudo-window.state holds the
+# expiry (epoch seconds) and is world-readable so the toggle can show the time left.
+set -euo pipefail
+
+FILE=/etc/sudoers.d/90-claude-bootstrap
+STATE=/run/sudo-window.state
+UNIT=remove-claude-sudo
+
+[[ "$EUID" -eq 0 ]] || { echo "This helper must run as root (pkexec or sudo)." >&2; exit 1; }
+
+revoke() {
+    /usr/bin/systemctl stop "$UNIT.timer" "$UNIT.service" 2>/dev/null || true
+    /usr/bin/systemctl reset-failed "$UNIT.timer" "$UNIT.service" 2>/dev/null || true
+    /usr/bin/rm -f "$FILE" "$STATE"
+}
+
+case "${1:-}" in
+    on)
+        [[ "${PKEXEC_UID:-}" =~ ^[0-9]+$ && "$PKEXEC_UID" -ne 0 ]] || {
+            echo "Expected a non-root pkexec caller." >&2
+            exit 1
+        }
+        mins="${2:-60}"
+        [[ "$mins" =~ ^[0-9]+$ ]] && (( mins >= 1 && mins <= 1440 )) || {
+            echo "Minutes must be a number from 1 to 1440." >&2
+            exit 2
+        }
+        user="$(/usr/bin/id -nu "$PKEXEC_UID")"
+        tmp="$(/usr/bin/mktemp)"
+        trap '/usr/bin/rm -f "$tmp"' EXIT
+        echo "$user ALL=(ALL) NOPASSWD: ALL" >"$tmp"
+        /usr/sbin/visudo -cqf "$tmp"
+
+        # Schedule the expiry first: if it cannot be scheduled, grant nothing.
+        /usr/bin/systemctl stop "$UNIT.timer" "$UNIT.service" 2>/dev/null || true
+        /usr/bin/systemctl reset-failed "$UNIT.timer" "$UNIT.service" 2>/dev/null || true
+        /usr/bin/systemd-run --quiet --on-active="${mins}m" --unit="$UNIT" \
+            /usr/bin/rm -f "$FILE" "$STATE"
+
+        /usr/bin/install -o root -g root -m 440 "$tmp" "$FILE"
+        echo "$(( $(/usr/bin/date +%s) + mins * 60 ))" >"$STATE"
+        /usr/bin/chmod 644 "$STATE"
+        echo "Passwordless sudo on for $mins minutes."
+        ;;
+    off)
+        revoke
+        echo "Passwordless sudo off."
+        ;;
+    *)
+        echo "Usage: sudo-window-privileged {on [minutes]|off}" >&2
+        exit 2
+        ;;
+esac

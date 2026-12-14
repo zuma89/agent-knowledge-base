@@ -1,0 +1,7 @@
+{
+  "uuid": "sudo-window-toggle@local",
+  "name": "Passwordless sudo toggle",
+  "description": "Quick Settings toggle (next to Wi-Fi and Bluetooth) for time-limited passwordless sudo. Turning it on asks for your password; a top-bar icon shows while it is active.",
+  "shell-version": ["48", "49", "50"],
+  "version": 1
+}
