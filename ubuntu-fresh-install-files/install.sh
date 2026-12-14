@@ -50,7 +50,7 @@ EXTRAS_REPO=/var/lib/ubuntu-extras/repo
 
 # Items the extras repo builds (ubuntu-extras-update names) and the packages they produce.
 extras_items() {
-  local x="mongodb-compass elasticvue moomoo wechat go terragrunt wgcf caligula starship nerd-fonts"
+  local x="mongodb-compass elasticvue moomoo wechat zoom go terragrunt wgcf caligula starship nerd-fonts"
   [ "$WITH_DOCKER" = 1 ] && x+=" k3d"
   ai antigravity && x+=" antigravity"
   ai openmausbot && x+=" openmausbot"
@@ -58,7 +58,7 @@ extras_items() {
   echo "$x"
 }
 extras_packages() {
-  local x="mongodb-compass elasticvue moomoo wechat go-official terragrunt-bin wgcf-bin caligula-bin starship-bin fonts-nerd-local"
+  local x="mongodb-compass elasticvue moomoo wechat zoom go-official terragrunt-bin wgcf-bin caligula-bin starship-bin fonts-nerd-local"
   [ "$WITH_DOCKER" = 1 ] && x+=" k3d-bin"
   ai antigravity && x+=" antigravity"
   ai openmausbot && x+=" openmausbot"

@@ -45,7 +45,7 @@ check "ubuntu-extras-update installed"   test -x /usr/local/sbin/ubuntu-extras-u
 check "apt hook 99ubuntu-extras"         grep -q 'ubuntu-extras-update repo' /etc/apt/apt.conf.d/99ubuntu-extras
 check "extras source registered"         grep -q 'file:/var/lib/ubuntu-extras/repo' /etc/apt/sources.list.d/ubuntu-extras.sources
 check "extras repo has Release"          test -s /var/lib/ubuntu-extras/repo/Release
-for p in mongodb-compass elasticvue moomoo wechat go-official terragrunt-bin wgcf-bin caligula-bin starship-bin fonts-nerd-local k3d-bin; do
+for p in mongodb-compass elasticvue moomoo wechat zoom go-official terragrunt-bin wgcf-bin caligula-bin starship-bin fonts-nerd-local k3d-bin; do
   check "dpkg: $p (extras)" pkg_ok "$p"
   check "apt tracks $p from extras" sh -c "apt-cache policy $p | grep -q /var/lib/ubuntu-extras/repo"
 done

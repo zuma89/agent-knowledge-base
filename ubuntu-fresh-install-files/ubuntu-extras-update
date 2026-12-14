@@ -138,6 +138,13 @@ x_wechat() {
   fetch "$url" "$tmp/p.deb" && put_deb wechat "$tmp/p.deb" && echo "$tag" >"$STATE/wechat.tag"
   local rc=$?; rm -rf "$tmp"; return $rc
 }
+x_zoom() {
+  # zoom.us/client/latest redirects to a versioned URL: cdn.zoom.us/prod/<ver>/zoom_amd64.deb
+  local url v
+  url=$(curl -fsSIL -o /dev/null -w '%{url_effective}' https://zoom.us/client/latest/zoom_amd64.deb) || return 1
+  v=$(sed -n 's#.*/prod/\([^/]*\)/zoom_amd64\.deb$#\1#p' <<<"$url")
+  vendor_deb zoom "$url" "$v"
+}
 x_cursor() {
   local url=https://api2.cursor.sh/updates/download/golden/linux-x64-deb/cursor/latest tmp
   tmp=$(mktemp -d)

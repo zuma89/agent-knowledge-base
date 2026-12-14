@@ -192,6 +192,7 @@ The same phase sets up the local extras repo:
 | Elasticvue | `elasticvue` | GitHub `cars10/elasticvue` release `.deb` |
 | moomoo | `moomoo` | newest `moomoo_desktop_<ver>_amd64.deb` linked from `https://www.moomoo.com/download/linux` |
 | WeChat | `wechat` | `https://dldir1v6.qq.com/weixin/Universal/Linux/WeChatLinux_x86_64.deb` (unversioned URL: fetched again when its ETag changes) |
+| Zoom Workplace | `zoom` | `https://zoom.us/client/latest/zoom_amd64.deb`, which redirects to `https://cdn.zoom.us/prod/<ver>/zoom_amd64.deb` (version read from the redirect) |
 | Cursor editor (`cursor`) | `cursor` | `https://api2.cursor.sh/updates/download/golden/linux-x64-deb/cursor/latest` |
 | **Go** | `go-official` | go.dev tarball, version and SHA-256 from `https://go.dev/dl/?mode=json`, unpacked to `/usr/lib/go-official`, `/usr/bin/go` and `/usr/bin/gofmt` linked. Conflicts with Ubuntu's `golang-go`. |
 | Nerd Fonts | `fonts-nerd-local` | newest `ryanoasis/nerd-fonts` release: JetBrainsMono, FiraCode, Meslo, in `/usr/share/fonts/truetype/nerd-fonts/` |
@@ -208,7 +209,7 @@ brave-browser brave-origin slack-desktop gh tofu vault mongodb-mongosh postgresq
 python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 pkexec ibus-libpinyin minisign
 zsh zsh-autosuggestions zsh-syntax-highlighting fontconfig fonts-noto-cjk fonts-noto-color-emoji fonts-firacode
 claude-code
-mongodb-compass elasticvue moomoo wechat go-official terragrunt-bin wgcf-bin caligula-bin starship-bin fonts-nerd-local k3d-bin
+mongodb-compass elasticvue moomoo wechat zoom go-official terragrunt-bin wgcf-bin caligula-bin starship-bin fonts-nerd-local k3d-bin
 antigravity openmausbot   (extras repo; cursor is in the default set)
 docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin acl
 systemd-resolved   (real machine only)
