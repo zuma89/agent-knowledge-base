@@ -302,6 +302,21 @@ curl -fsSL https://tux.superwhisper.com/install.sh | sh      # as the user, neve
 - On GNOME it links a Shell extension (recording pill and top-bar menu). The extension takes effect at the next login.
 - It needs a systemd user session. Without one (a container, or install.sh over SSH without a login session), the phase prints a "next step" instead: run `./install.sh --only superwhisper` from a desktop terminal.
 - After install: open Superwhisper, sign in, choose Offline or Cloud processing, and allow the microphone.
+- **Hold-to-talk on F9 (GNOME portal), no login prompt.** Superwhisper binds F9 through the GNOME global-shortcuts portal. If it starts before GNOME's shortcut services are ready, GNOME refuses the bind and shows "Add keyboard shortcut" at every login. Fix: start the unit only after those services. Create the drop-in, then reload and restart:
+
+  ```bash
+  mkdir -p ~/.config/systemd/user/superwhisper.service.d
+  cat > ~/.config/systemd/user/superwhisper.service.d/wait-for-shortcuts.conf <<'EOF'
+  [Unit]
+  # Start only after GNOME's shortcut provider is up, so the portal bind is accepted at login.
+  Wants=org.gnome.SettingsDaemon.MediaKeys.target xdg-desktop-portal-gnome.service
+  After=org.gnome.SettingsDaemon.MediaKeys.target xdg-desktop-portal-gnome.service
+  EOF
+  systemctl --user daemon-reload && systemctl --user restart superwhisper
+  ~/.local/bin/superwhisper shortcuts show | grep desktop_unavailable   # no output = bound
+  ```
+
+  Then press F9 in a text field. Check the login behaviour by logging out and back in: no "Add keyboard shortcut" window should appear. Tested on the reference machine, 15 Dec 2026: login no prompt, F9 dictation works. If the prompt returns, run `shortcuts apply` and see [Reference B](#b-gotchas).
 
 ## Phase 1f. Chinese input (Simplified Pinyin)
 
