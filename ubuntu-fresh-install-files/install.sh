@@ -191,7 +191,7 @@ phase_apt() {
   local p=(
     1password 1password-cli
     google-cloud-cli google-cloud-cli-gke-gcloud-auth-plugin kubectl kubectx
-    brave-browser brave-origin slack-desktop
+    brave-browser slack-desktop
     gh tofu vault mongodb-mongosh postgresql-client redis-tools screen
     wireguard-tools cloudflare-warp
     python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 pkexec
