@@ -583,6 +583,11 @@ gnome_window_gaps() {
     gsettings set org.gnome.shell.extensions.tiling-assistant window-gap 10
     gsettings set org.gnome.shell.extensions.tiling-assistant maximize-with-gap true
   fi
+  # Rounded corners: visible 2 px border, also on libadwaita (GNOME) apps and maximized windows.
+  local rd="$HOME/.local/share/gnome-shell/extensions/rounded-window-corners@fxgn/schemas" rk=org.gnome.shell.extensions.rounded-window-corners-reborn
+  gsettings --schemadir "$rd" set $rk border-width 2
+  gsettings --schemadir "$rd" set $rk skip-libadwaita-app false
+  gsettings --schemadir "$rd" set $rk global-rounded-corner-settings "{'padding': <{'left': <uint32 1>, 'right': <uint32 1>, 'top': <uint32 1>, 'bottom': <uint32 1>}>, 'keepRoundedCorners': <{'maximized': <true>, 'fullscreen': <false>}>, 'borderRadius': <uint32 15>, 'smoothing': <0>, 'borderColor': <[0.5, 0.5, 0.5, 1.0]>, 'enabled': <true>}"
 }
 
 # ---------- Phase 4: desktop (GNOME) ----------
