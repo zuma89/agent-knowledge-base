@@ -186,9 +186,18 @@ if has_desktop; then
   check "window gap extension enabled" sh -c "gsettings get org.gnome.shell enabled-extensions | grep -q \"'$W'\""
   check "user extensions not disabled" sh -c '[ "$(gsettings get org.gnome.shell disable-user-extensions)" = false ]'
   check "window gap is 10 px"       sh -c "d=\$HOME/.local/share/gnome-shell/extensions/$W/schemas; for k in top right bottom left; do [ \"\$(gsettings --schemadir \$d get org.gnome.shell.extensions.window-padding padding-\$k)\" = 10 ] || exit 1; done"
+  R=rounded-window-corners@fxgn
+  check "rounded corners extension files + compiled schema" test -s "$HOME/.local/share/gnome-shell/extensions/$R/schemas/gschemas.compiled" -a -s "$HOME/.local/share/gnome-shell/extensions/$R/extension.js"
+  check "rounded corners extension enabled" sh -c "gsettings get org.gnome.shell enabled-extensions | grep -q \"'$R'\""
+  if gsettings list-schemas | grep -qx org.gnome.shell.extensions.tiling-assistant; then
+    check "tiled window gap is 10 px" sh -c '[ "$(gsettings get org.gnome.shell.extensions.tiling-assistant window-gap)" = 10 ]'
+  else
+    skip "tiled window gap (Tiling Assistant not installed)"
+  fi
   # A new extension loads only after the next login. Once the shell knows it, it must not be in ERROR.
   if gnome-extensions info "$W" >/dev/null 2>&1; then
     check "window gap extension active" sh -c "gnome-extensions info $W | grep -q 'State: ACTIVE'"
+    check "rounded corners extension active" sh -c "gnome-extensions info $R | grep -q 'State: ACTIVE'"
   else
     skip "window gap extension state (log out and in once, then re-run verify.sh)"
   fi

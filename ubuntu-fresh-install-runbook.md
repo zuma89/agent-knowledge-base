@@ -412,7 +412,7 @@ Phase 4 runs only with a desktop session. Otherwise `install.sh` lists it under 
 
 ### Window gap (Omarchy `gaps_out`)
 
-GNOME has no gap setting. Phase 4 installs the **Window Padding** extension (GNOME Shell 46 to 51, so both 24.04 and 26.04). It grows the screen's reserved edges (the same "struts" the top bar and dock use) by 10 px on every side. Maximized, snapped and tiled windows keep that gap, and fullscreen windows stay edge to edge. It is an outer gap only: GNOME has no gap between two tiled windows, and no maintained extension adds one on GNOME 50.
+GNOME has no gap setting. Phase 4 installs the **Window Padding** extension (GNOME Shell 46 to 51, so both 24.04 and 26.04). It grows the screen's reserved edges (the same "struts" the top bar and dock use) by 10 px on every side. Maximized, snapped and tiled windows keep that gap, and fullscreen windows stay edge to edge. Window Padding is an outer gap only. The gap **between** tiled windows comes from Ubuntu's Tiling Assistant (`window-gap` = 10, `maximize-with-gap` = true, screen gaps left at 0 so the outer gap is not doubled). Rounded corners come from **Rounded Window Corners Reborn** (`rounded-window-corners@fxgn`, GNOME Shell 50, vendored like the others, source read: no network, exec or eval). Both extensions appear only after one logout and login.
 
 Why it should not break at startup:
 - **Bundled, not downloaded.** The 4 files live in `ubuntu-fresh-install-files/gnome-extension/window-padding@pvlamkhtn.github.io/` (from extensions.gnome.org, version 2). The install needs no network and nothing auto-updates it behind your back. I read the source: it only wraps `Meta.Workspace.set_builtin_struts`, and it undoes that when disabled.
@@ -424,7 +424,8 @@ Why it should not break at startup:
 A new extension is found only at the next login on Wayland, so **log out and back in once**. Then:
 
 ```bash
-gnome-extensions info window-padding@pvlamkhtn.github.io | grep State   # State: ACTIVE
+for e in window-padding@pvlamkhtn.github.io rounded-window-corners@fxgn; do gnome-extensions info $e | grep State; done   # State: ACTIVE x2
+gsettings get org.gnome.shell.extensions.tiling-assistant window-gap   # 10
 ```
 
 Change the gap (live, no login needed):

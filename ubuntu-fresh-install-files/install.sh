@@ -578,6 +578,11 @@ gnome_window_gaps() {
   for k in top right bottom left; do
     gsettings --schemadir "$schemadir" set org.gnome.shell.extensions.window-padding "padding-$k" 10
   done
+  # Gap between tiled windows: Ubuntu's Tiling Assistant. Screen gaps stay 0 so the outer gap is not doubled.
+  if gsettings list-schemas | grep -qx org.gnome.shell.extensions.tiling-assistant; then
+    gsettings set org.gnome.shell.extensions.tiling-assistant window-gap 10
+    gsettings set org.gnome.shell.extensions.tiling-assistant maximize-with-gap true
+  fi
 }
 
 # ---------- Phase 4: desktop (GNOME) ----------
@@ -659,7 +664,7 @@ EOF
   # passwordless sudo. GNOME on Wayland only discovers a new extension after the next login;
   # the uuids are enabled now.
   local ext
-  for ext in cloudflare-warp-toggle@local sudo-window-toggle@local window-padding@pvlamkhtn.github.io; do
+  for ext in cloudflare-warp-toggle@local sudo-window-toggle@local window-padding@pvlamkhtn.github.io rounded-window-corners@fxgn; do
     install_gnome_extension "$ext"
   done
   gnome_window_gaps
