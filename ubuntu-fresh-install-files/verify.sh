@@ -35,7 +35,7 @@ check "apt update is clean" sh -c '! sudo apt-get update 2>&1 | grep -E "^(W|E):
 log "apt packages"
 for p in 1password 1password-cli google-cloud-cli google-cloud-cli-gke-gcloud-auth-plugin kubectl kubectx gh \
          tofu vault mongodb-mongosh postgresql-client redis-tools screen wireguard-tools cloudflare-warp \
-         python3-gi gir1.2-adw-1 ibus-libpinyin minisign google-chrome-stable brave-browser brave-origin slack-desktop \
+         python3-gi gir1.2-adw-1 ibus-libpinyin minisign google-chrome-stable brave-browser slack-desktop \
          zsh zsh-autosuggestions zsh-syntax-highlighting; do
   check "dpkg: $p" pkg_ok "$p"
 done

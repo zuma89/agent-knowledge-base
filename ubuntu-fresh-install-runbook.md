@@ -205,7 +205,7 @@ The same phase sets up the local extras repo:
 
 ```
 1password 1password-cli google-cloud-cli google-cloud-cli-gke-gcloud-auth-plugin kubectl kubectx
-brave-browser brave-origin slack-desktop gh tofu vault mongodb-mongosh postgresql-client redis-tools screen wireguard-tools cloudflare-warp
+brave-browser slack-desktop gh tofu vault mongodb-mongosh postgresql-client redis-tools screen wireguard-tools cloudflare-warp
 python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 pkexec ibus-libpinyin minisign
 zsh zsh-autosuggestions zsh-syntax-highlighting fontconfig fonts-noto-cjk fonts-noto-color-emoji fonts-firacode
 claude-code
@@ -220,7 +220,7 @@ Mapping from the Omarchy runbook:
 - `postgresql-libs` becomes `postgresql-client`, which is the psql client only.
 - `valkey` becomes `redis-tools` (`redis-cli`).
 - `kubectl` comes from Google's repo, so it matches gcloud.
-- Brave and Brave Origin come from Brave's own repo (the reference machine has `brave-bin`). Chrome stays the default browser.
+- Brave comes from Brave's own repo (the reference machine has `brave-bin`). Brave Origin is not installed. Chrome stays the default browser.
 - **Slack** comes from Slack's own apt repo. The package ships `/etc/cron.daily/slack`, which would add a second, one-line source for the same URL and put Slack's keys in `/etc/apt/trusted.gpg.d` (trusted for every repo). Two entries for one URL with different `Signed-By` values make `apt update` fail. So phase 1a writes `/etc/default/slack` with `repo_add_once="false"` and `repo_reenable_on_distupgrade="false"` before the install, and the cron job leaves apt alone.
 - `python3-gi`, `gir1.2-gtk-4.0` and `gir1.2-adw-1` are for the Cloudflare manager GUI.
 - `minisign` lets the Superwhisper installer check the release signature, not only its SHA-256.
