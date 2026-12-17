@@ -214,7 +214,9 @@ antigravity openmausbot   (extras repo; cursor is in the default set)
 docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin acl
 systemd-resolved   (real machine only)
 steam-installer    (debconf licence answered in advance)
-vlc vlc-plugin-access-extra gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly vainfo
+vlc vlc-plugin-access-extra vainfo
+ffmpeg libavcodec-extra gstreamer1.0-libav gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-vaapi libheif-plugin-libde265 libheif-plugin-x265
 intel-media-va-driver-non-free   (only when an Intel GPU is found in /sys/class/drm)
 ```
 
@@ -224,7 +226,7 @@ Mapping from the Omarchy runbook:
 - `kubectl` comes from Google's repo, so it matches gcloud.
 - Brave comes from Brave's own repo (the reference machine has `brave-bin`). Brave Origin is not installed. Chrome stays the default browser.
 - **Slack** comes from Slack's own apt repo. The package ships `/etc/cron.daily/slack`, which would add a second, one-line source for the same URL and put Slack's keys in `/etc/apt/trusted.gpg.d` (trusted for every repo). Two entries for one URL with different `Signed-By` values make `apt update` fail. So phase 1a writes `/etc/default/slack` with `repo_add_once="false"` and `repo_reenable_on_distupgrade="false"` before the install, and the cron job leaves apt alone.
-- **VLC and 4K codecs.** `vlc` plus `vlc-plugin-access-extra` and the GStreamer `bad` and `ugly` plugins. `ffmpeg` and `gstreamer1.0-libav` are already on Ubuntu Desktop. `install.sh` adds `intel-media-va-driver-non-free` only when an Intel GPU is present (PCI vendor 0x8086); `verify.sh` checks `vlc` and `vlc-plugin-access-extra`. The Intel driver gives hardware decode of H.264, HEVC (8 and 10-bit), VP9 and AV1 through VA-API. Check it with `vainfo`, which should list those profiles with `VAEntrypointVLD`. In VLC, set Tools > Preferences > Input / Codecs > Hardware-accelerated decoding to "VA-API video decoder via DRM" if Automatic does not pick it. On a stale index, `apt-get install` fails with 404s: run `sudo apt-get update` first. Tested on 26.04 with an Intel Arc Pro 130T/140T (Arrow Lake): VLC 3.0.23, iHD 26.1.2.
+- **VLC and 4K codecs.** `vlc` and `vlc-plugin-access-extra`, plus the full codec set: `ffmpeg`, `libavcodec-extra` (extra FFmpeg decoders and encoders), `gstreamer1.0-libav`, the GStreamer `base`, `good`, `bad` and `ugly` plugins, `gstreamer1.0-vaapi` (GStreamer hardware decode) and the HEIF HEVC plugins (`libheif-plugin-libde265`, `libheif-plugin-x265`). DVD CSS (`libdvd-pkg`) and `ubuntu-restricted-extras` are left out because they ask for a licence or build step. `install.sh` adds `intel-media-va-driver-non-free` only when an Intel GPU is present (PCI vendor 0x8086); `verify.sh` checks `vlc` and `vlc-plugin-access-extra`. The Intel driver gives hardware decode of H.264, HEVC (8 and 10-bit), VP9 and AV1 through VA-API. Check it with `vainfo`, which should list those profiles with `VAEntrypointVLD`. In VLC, set Tools > Preferences > Input / Codecs > Hardware-accelerated decoding to "VA-API video decoder via DRM" if Automatic does not pick it. On a stale index, `apt-get install` fails with 404s: run `sudo apt-get update` first. Tested on 26.04 with an Intel Arc Pro 130T/140T (Arrow Lake): VLC 3.0.23, iHD 26.1.2.
 - `python3-gi`, `gir1.2-gtk-4.0` and `gir1.2-adw-1` are for the Cloudflare manager GUI.
 - `minisign` lets the Superwhisper installer check the release signature, not only its SHA-256.
 - moomoo's postinst runs `update-desktop-database ~/.local/share/applications` as the sudo user, so the script creates that folder first. It also opens TCP 8080 in ufw; the script closes it again (Reference B).

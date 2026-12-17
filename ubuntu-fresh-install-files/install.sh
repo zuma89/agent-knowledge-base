@@ -198,7 +198,9 @@ phase_apt() {
     ibus-libpinyin minisign
     zsh zsh-autosuggestions zsh-syntax-highlighting
     fontconfig fonts-noto-cjk fonts-noto-color-emoji fonts-firacode
-    vlc vlc-plugin-access-extra gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly vainfo
+    vlc vlc-plugin-access-extra vainfo
+    ffmpeg libavcodec-extra gstreamer1.0-libav gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+    gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-vaapi libheif-plugin-libde265 libheif-plugin-x265
     libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-cursor0  # moomoo: Qt xcb plugin (the app aborts without them)
   )
   # shellcheck disable=SC2207

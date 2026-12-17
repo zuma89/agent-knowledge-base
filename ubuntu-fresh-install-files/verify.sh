@@ -36,7 +36,8 @@ log "apt packages"
 for p in 1password 1password-cli google-cloud-cli google-cloud-cli-gke-gcloud-auth-plugin kubectl kubectx gh \
          tofu vault mongodb-mongosh postgresql-client redis-tools screen wireguard-tools cloudflare-warp \
          python3-gi gir1.2-adw-1 ibus-libpinyin minisign google-chrome-stable brave-browser slack-desktop \
-         zsh zsh-autosuggestions zsh-syntax-highlighting vlc vlc-plugin-access-extra; do
+         zsh zsh-autosuggestions zsh-syntax-highlighting vlc vlc-plugin-access-extra \
+         ffmpeg libavcodec-extra gstreamer1.0-libav gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-vaapi; do
   check "dpkg: $p" pkg_ok "$p"
 done
 
