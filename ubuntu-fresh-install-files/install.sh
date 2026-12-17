@@ -675,12 +675,13 @@ EOF
   gnome_window_gaps
   # Persist brightness + mic mute across logout/reboot, and re-check the look extensions at login.
   install -d "$HOME/.local/bin" "$HOME/.config/systemd/user"
-  install -m 755 "$HERE/user-services/persist-av-state" "$HERE/user-services/extension-guard" "$HOME/.local/bin/"
-  install -m 644 "$HERE/user-services/persist-av-state.service" "$HERE/user-services/extension-guard.service" "$HOME/.config/systemd/user/"
+  install -m 755 "$HERE/user-services/persist-av-state" "$HERE/user-services/extension-guard" "$HERE/user-services/accent-border" "$HOME/.local/bin/"
+  install -m 644 "$HERE/user-services/persist-av-state.service" "$HERE/user-services/extension-guard.service" "$HERE/user-services/accent-border.service" "$HOME/.config/systemd/user/"
   if systemctl --user show-environment >/dev/null 2>&1; then
     systemctl --user daemon-reload
     systemctl --user enable --now persist-av-state.service
     systemctl --user enable extension-guard.service
+    systemctl --user enable --now accent-border.service
   else
     needs "persist-av-state / extension-guard services: re-run 'install.sh --only desktop' from a desktop terminal"
   fi

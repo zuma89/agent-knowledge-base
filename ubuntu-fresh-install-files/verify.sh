@@ -196,6 +196,7 @@ if has_desktop; then
   fi
   check "brightness/mic-mute service enabled" sh -c 'systemctl --user is-enabled persist-av-state.service >/dev/null'
   check "brightness/mic-mute service running" sh -c 'systemctl --user is-active persist-av-state.service >/dev/null'
+  check "accent border service running"    sh -c 'systemctl --user is-active accent-border.service >/dev/null'
   check "extension guard enabled"             sh -c 'systemctl --user is-enabled extension-guard.service >/dev/null'
   # A new extension loads only after the next login. Once the shell knows it, it must not be in ERROR.
   if gnome-extensions info "$W" >/dev/null 2>&1; then

@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Keep the Rounded Window Corners border colour equal to the GNOME accent colour.
+set -u
+D="$HOME/.local/share/gnome-shell/extensions/rounded-window-corners@fxgn/schemas"
+K=org.gnome.shell.extensions.rounded-window-corners-reborn
+declare -A RGB=(
+  [blue]="0.208, 0.518, 0.894" [teal]="0.129, 0.565, 0.643" [green]="0.227, 0.580, 0.290"
+  [yellow]="0.784, 0.533, 0.0" [orange]="0.929, 0.357, 0.0" [red]="0.902, 0.176, 0.259"
+  [pink]="0.835, 0.380, 0.600" [purple]="0.569, 0.255, 0.675" [slate]="0.435, 0.514, 0.588"
+)
+apply() {
+  local name rgb cur new
+  name=$(gsettings get org.gnome.desktop.interface accent-color | tr -d "'")
+  rgb=${RGB[$name]:-${RGB[blue]}}
+  cur=$(gsettings --schemadir "$D" get $K global-rounded-corner-settings)
+  new=$(printf '%s' "$cur" | sed -E "s/'borderColor': <\[[^]]*\]>/'borderColor': <[$rgb, 1.0]>/")
+  [ "$new" = "$cur" ] || gsettings --schemadir "$D" set $K global-rounded-corner-settings "$new"
+}
+apply
+gsettings monitor org.gnome.desktop.interface accent-color | while read -r _; do apply; done

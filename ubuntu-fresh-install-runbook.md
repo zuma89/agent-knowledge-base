@@ -445,6 +445,8 @@ Two user services (files in `ubuntu-fresh-install-files/user-services/`, install
 - **`persist-av-state`** keeps screen brightness and microphone mute across logout, reboot and shutdown. Cause of the loss: at login gnome-shell fails to set the backlight (`NotYourDevice: Session is not in foreground, refusing` in the journal), and systemd-backlight and ALSA only save at a clean shutdown. The service restores both after login (retries up to 30 s until the session is foreground and PipeWire is up; brightness through logind `SetBrightness`, mute through `wpctl` and `pactl` on every non-monitor input), then saves every 2 s while the user is active. Idle dimming is never saved. State: `~/.local/state/persist-av/{brightness,mic-mute}`.
 - **`extension-guard`** runs 20 s after login. It sets `disable-user-extensions` to `false`, and if Rounded Window Corners or Window Padding is not `ACTIVE` it tries `gnome-extensions enable` once, then sends a critical notification. The extensions' `metadata.json` lists only Shell 50, so after a Shell upgrade GNOME disables them and the guard tells you; install a newer release then.
 
+- **`accent-border`** keeps the window border colour equal to the GNOME accent colour (`org.gnome.desktop.interface accent-color`, mapped to the libadwaita palette; unknown names fall back to blue). It writes `borderColor` into the Rounded Window Corners settings at login and again whenever the accent changes (`gsettings monitor`), so no re-login is needed. Tested: teal, then orange, then teal again.
+
 Check, and debug:
 
 ```bash
