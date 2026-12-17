@@ -559,6 +559,42 @@ phase_cloudflare() {
   sudo systemctl disable --now warp-svc 2>/dev/null || true
 }
 
+# Copy a bundled GNOME Shell extension into place and add its uuid to enabled-extensions.
+# Compile its schema here: without gschemas.compiled the extension fails to load at startup.
+# Also keep user extensions switched on, so a past crash or a stray setting cannot disable them.
+install_gnome_extension() {
+  local ext=$1 dest="$HOME/.local/share/gnome-shell/extensions/$1" exts
+  install -d "$dest"
+  cp -rf "$HERE/gnome-extension/$ext/." "$dest/"
+  [ -d "$dest/schemas" ] && glib-compile-schemas "$dest/schemas"
+  exts=$(gsettings get org.gnome.shell enabled-extensions)
+  if [[ $exts != *"'$ext'"* ]]; then
+    if [[ $exts == "@as []" || $exts == "[]" ]]; then exts="['$ext']"; else exts="${exts%]}, '$ext']"; fi
+    gsettings set org.gnome.shell enabled-extensions "$exts"
+  fi
+  gsettings set org.gnome.shell disable-user-extensions false
+}
+
+# Omarchy-style outer gap (gaps_out = 10) from the Window Padding extension. Values are written
+# explicitly, so they do not depend on the extension's defaults.
+gnome_window_gaps() {
+  local schemadir="$HOME/.local/share/gnome-shell/extensions/window-padding@pvlamkhtn.github.io/schemas" k
+  gsettings --schemadir "$schemadir" set org.gnome.shell.extensions.window-padding enabled true
+  for k in top right bottom left; do
+    gsettings --schemadir "$schemadir" set org.gnome.shell.extensions.window-padding "padding-$k" 10
+  done
+  # Gap between tiled windows: Ubuntu's Tiling Assistant. Screen gaps stay 0 so the outer gap is not doubled.
+  if gsettings list-schemas | grep -qx org.gnome.shell.extensions.tiling-assistant; then
+    gsettings set org.gnome.shell.extensions.tiling-assistant window-gap 10
+    gsettings set org.gnome.shell.extensions.tiling-assistant maximize-with-gap true
+  fi
+  # Rounded corners: visible 2 px border, also on libadwaita (GNOME) apps and maximized windows.
+  local rd="$HOME/.local/share/gnome-shell/extensions/rounded-window-corners@fxgn/schemas" rk=org.gnome.shell.extensions.rounded-window-corners-reborn
+  gsettings --schemadir "$rd" set $rk border-width 2
+  gsettings --schemadir "$rd" set $rk skip-libadwaita-app false
+  gsettings --schemadir "$rd" set $rk global-rounded-corner-settings "{'padding': <{'left': <uint32 1>, 'right': <uint32 1>, 'top': <uint32 1>, 'bottom': <uint32 1>}>, 'keepRoundedCorners': <{'maximized': <true>, 'fullscreen': <false>}>, 'borderRadius': <uint32 15>, 'smoothing': <0>, 'borderColor': <[0.5, 0.5, 0.5, 1.0]>, 'enabled': <true>}"
+}
+
 # ---------- Phase 4: desktop (GNOME) ----------
 # add_keybinding <id> <name> <command> <binding>: a GNOME custom shortcut, merged into the list.
 add_keybinding() {
@@ -637,16 +673,23 @@ EOF
   # Quick Settings toggles (Wi-Fi/Bluetooth area): Personal/Fireflies WARP, and time-limited
   # passwordless sudo. GNOME on Wayland only discovers a new extension after the next login;
   # the uuids are enabled now.
-  local ext exts
-  for ext in cloudflare-warp-toggle@local sudo-window-toggle@local; do
-    install -d "$HOME/.local/share/gnome-shell/extensions/$ext"
-    cp -f "$HERE/gnome-extension/$ext/"* "$HOME/.local/share/gnome-shell/extensions/$ext/"
-    exts=$(gsettings get org.gnome.shell enabled-extensions)
-    if [[ $exts != *"'$ext'"* ]]; then
-      if [[ $exts == "@as []" || $exts == "[]" ]]; then exts="['$ext']"; else exts="${exts%]}, '$ext']"; fi
-      gsettings set org.gnome.shell enabled-extensions "$exts"
-    fi
+  local ext
+  for ext in cloudflare-warp-toggle@local sudo-window-toggle@local window-padding@pvlamkhtn.github.io rounded-window-corners@fxgn; do
+    install_gnome_extension "$ext"
   done
+  gnome_window_gaps
+  # Persist brightness + mic mute across logout/reboot, and re-check the look extensions at login.
+  install -d "$HOME/.local/bin" "$HOME/.config/systemd/user"
+  install -m 755 "$HERE/user-services/persist-av-state" "$HERE/user-services/extension-guard" "$HERE/user-services/accent-border" "$HOME/.local/bin/"
+  install -m 644 "$HERE/user-services/persist-av-state.service" "$HERE/user-services/extension-guard.service" "$HERE/user-services/accent-border.service" "$HOME/.config/systemd/user/"
+  if systemctl --user show-environment >/dev/null 2>&1; then
+    systemctl --user daemon-reload
+    systemctl --user enable --now persist-av-state.service
+    systemctl --user enable extension-guard.service
+    systemctl --user enable --now accent-border.service
+  else
+    needs "persist-av-state / extension-guard services: re-run 'install.sh --only desktop' from a desktop terminal"
+  fi
   # Root side of the sudo toggle: the helper, and a boot unit that clears any leftover grant.
   sudo install -d /usr/local/libexec
   sudo install -o root -g root -m 755 "$HERE/sudo-window/sudo-window-privileged" /usr/local/libexec/sudo-window-privileged
