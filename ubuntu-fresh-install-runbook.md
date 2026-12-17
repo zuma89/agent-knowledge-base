@@ -407,7 +407,35 @@ Phase 4 runs only with a desktop session. Otherwise `install.sh` lists it under 
 | `SUPER + SHIFT + T` Activity (btop) | custom shortcut `<Super><Shift>t` opens `btop` in the terminal. An "Activity Monitor" launcher entry (`~/.local/share/applications/activity-monitor.desktop`) does the same. `~/.config/btop/btop.conf` comes from `ubuntu-fresh-install-files/btop.conf`: Omarchy's settings (vim keys, braille graphs, rounded corners) with the Dracula theme that ships with btop. Copied once; btop rewrites the file itself |
 | terminal theme and font | set earlier, in phases 1g (font) and 2 (Dracula colours) |
 | default browser Chrome | set in phase 1c; here again, plus `xdg-settings set default-web-browser google-chrome.desktop` |
+| `gaps_out = 10` (window gap) | the **Window Padding** extension (`window-padding@pvlamkhtn.github.io`), 10 px on all four edges. See [Window gap](#window-gap-omarchy-gaps_out) |
 | `SUPER + W` closes a browser tab, 1Password tiling, bar plugins | no GNOME equivalent: not ported |
+
+### Window gap (Omarchy `gaps_out`)
+
+GNOME has no gap setting. Phase 4 installs the **Window Padding** extension (GNOME Shell 46 to 51, so both 24.04 and 26.04). It grows the screen's reserved edges (the same "struts" the top bar and dock use) by 10 px on every side. Maximized, snapped and tiled windows keep that gap, and fullscreen windows stay edge to edge. It is an outer gap only: GNOME has no gap between two tiled windows, and no maintained extension adds one on GNOME 50.
+
+Why it should not break at startup:
+- **Bundled, not downloaded.** The 4 files live in `ubuntu-fresh-install-files/gnome-extension/window-padding@pvlamkhtn.github.io/` (from extensions.gnome.org, version 2). The install needs no network and nothing auto-updates it behind your back. I read the source: it only wraps `Meta.Workspace.set_builtin_struts`, and it undoes that when disabled.
+- **Compiled schema.** `install.sh` runs `glib-compile-schemas` on the extension. Without `schemas/gschemas.compiled` the extension ends in `State: ERROR` at every login. This was tested.
+- **Values written, not assumed.** `enabled`, and `padding-top/right/bottom/left` = 10 are set with `gsettings --schemadir`, so a change to the extension's defaults cannot change the gap.
+- **Enabled list and kill switch.** The uuid is added to `org.gnome.shell enabled-extensions` once (no duplicates on re-run), and `disable-user-extensions` is set to `false`.
+- **Shell upgrades.** Leave extension version validation on. If a future GNOME Shell is not in `metadata.json`, the extension is switched off instead of breaking the session. Then drop in the newer release.
+
+A new extension is found only at the next login on Wayland, so **log out and back in once**. Then:
+
+```bash
+gnome-extensions info window-padding@pvlamkhtn.github.io | grep State   # State: ACTIVE
+```
+
+Change the gap (live, no login needed):
+
+```bash
+d=~/.local/share/gnome-shell/extensions/window-padding@pvlamkhtn.github.io/schemas
+gsettings --schemadir $d set org.gnome.shell.extensions.window-padding padding-top 16
+gsettings --schemadir $d set org.gnome.shell.extensions.window-padding enabled false   # off
+```
+
+Test (26.04, GNOME Shell 50.1, headless Shell with its own settings, 1280x720 virtual monitor): the extension loaded `State: ACTIVE`. A maximized window measured **1280x688** with the gap off and **1260x668** with it on, which is 10 px on every side. With `gschemas.compiled` removed the same setup gave `State: ERROR`. `verify.sh` checks the files, the compiled schema, the enabled entry, the 10 px values and, once the shell knows the extension, `State: ACTIVE`.
 
 ## Phase 5. Night light
 

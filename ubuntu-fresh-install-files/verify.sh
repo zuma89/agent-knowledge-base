@@ -181,6 +181,17 @@ if has_desktop; then
   check "night light 4000 K"        sh -c '[ "$(gsettings get org.gnome.settings-daemon.plugins.color night-light-temperature)" = "uint32 4000" ]'
   check "monospace font is Nerd Font" sh -c 'gsettings get org.gnome.desktop.interface monospace-font-name | grep -q "Nerd Font"'
   check "Super+Alt+C shortcut"      sh -c 'gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings | grep -q cloudflare-manager'
+  W=window-padding@pvlamkhtn.github.io
+  check "window gap extension files + compiled schema" test -s "$HOME/.local/share/gnome-shell/extensions/$W/schemas/gschemas.compiled" -a -s "$HOME/.local/share/gnome-shell/extensions/$W/extension.js"
+  check "window gap extension enabled" sh -c "gsettings get org.gnome.shell enabled-extensions | grep -q \"'$W'\""
+  check "user extensions not disabled" sh -c '[ "$(gsettings get org.gnome.shell disable-user-extensions)" = false ]'
+  check "window gap is 10 px"       sh -c "d=\$HOME/.local/share/gnome-shell/extensions/$W/schemas; for k in top right bottom left; do [ \"\$(gsettings --schemadir \$d get org.gnome.shell.extensions.window-padding padding-\$k)\" = 10 ] || exit 1; done"
+  # A new extension loads only after the next login. Once the shell knows it, it must not be in ERROR.
+  if gnome-extensions info "$W" >/dev/null 2>&1; then
+    check "window gap extension active" sh -c "gnome-extensions info $W | grep -q 'State: ACTIVE'"
+  else
+    skip "window gap extension state (log out and in once, then re-run verify.sh)"
+  fi
 else
   skip "GNOME settings (no desktop session)"
 fi

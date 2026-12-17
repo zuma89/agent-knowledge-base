@@ -554,6 +554,32 @@ phase_cloudflare() {
   sudo systemctl disable --now warp-svc 2>/dev/null || true
 }
 
+# Copy a bundled GNOME Shell extension into place and add its uuid to enabled-extensions.
+# Compile its schema here: without gschemas.compiled the extension fails to load at startup.
+# Also keep user extensions switched on, so a past crash or a stray setting cannot disable them.
+install_gnome_extension() {
+  local ext=$1 dest="$HOME/.local/share/gnome-shell/extensions/$1" exts
+  install -d "$dest"
+  cp -rf "$HERE/gnome-extension/$ext/." "$dest/"
+  [ -d "$dest/schemas" ] && glib-compile-schemas "$dest/schemas"
+  exts=$(gsettings get org.gnome.shell enabled-extensions)
+  if [[ $exts != *"'$ext'"* ]]; then
+    if [[ $exts == "@as []" || $exts == "[]" ]]; then exts="['$ext']"; else exts="${exts%]}, '$ext']"; fi
+    gsettings set org.gnome.shell enabled-extensions "$exts"
+  fi
+  gsettings set org.gnome.shell disable-user-extensions false
+}
+
+# Omarchy-style outer gap (gaps_out = 10) from the Window Padding extension. Values are written
+# explicitly, so they do not depend on the extension's defaults.
+gnome_window_gaps() {
+  local schemadir="$HOME/.local/share/gnome-shell/extensions/window-padding@pvlamkhtn.github.io/schemas" k
+  gsettings --schemadir "$schemadir" set org.gnome.shell.extensions.window-padding enabled true
+  for k in top right bottom left; do
+    gsettings --schemadir "$schemadir" set org.gnome.shell.extensions.window-padding "padding-$k" 10
+  done
+}
+
 # ---------- Phase 4: desktop (GNOME) ----------
 # add_keybinding <id> <name> <command> <binding>: a GNOME custom shortcut, merged into the list.
 add_keybinding() {
@@ -632,16 +658,11 @@ EOF
   # Quick Settings toggles (Wi-Fi/Bluetooth area): Personal/Fireflies WARP, and time-limited
   # passwordless sudo. GNOME on Wayland only discovers a new extension after the next login;
   # the uuids are enabled now.
-  local ext exts
-  for ext in cloudflare-warp-toggle@local sudo-window-toggle@local; do
-    install -d "$HOME/.local/share/gnome-shell/extensions/$ext"
-    cp -f "$HERE/gnome-extension/$ext/"* "$HOME/.local/share/gnome-shell/extensions/$ext/"
-    exts=$(gsettings get org.gnome.shell enabled-extensions)
-    if [[ $exts != *"'$ext'"* ]]; then
-      if [[ $exts == "@as []" || $exts == "[]" ]]; then exts="['$ext']"; else exts="${exts%]}, '$ext']"; fi
-      gsettings set org.gnome.shell enabled-extensions "$exts"
-    fi
+  local ext
+  for ext in cloudflare-warp-toggle@local sudo-window-toggle@local window-padding@pvlamkhtn.github.io; do
+    install_gnome_extension "$ext"
   done
+  gnome_window_gaps
   # Root side of the sudo toggle: the helper, and a boot unit that clears any leftover grant.
   sudo install -d /usr/local/libexec
   sudo install -o root -g root -m 755 "$HERE/sudo-window/sudo-window-privileged" /usr/local/libexec/sudo-window-privileged
