@@ -198,6 +198,7 @@ phase_apt() {
     ibus-libpinyin minisign
     zsh zsh-autosuggestions zsh-syntax-highlighting
     fontconfig fonts-noto-cjk fonts-noto-color-emoji fonts-firacode
+    vlc vlc-plugin-access-extra gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly vainfo
     libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-cursor0  # moomoo: Qt xcb plugin (the app aborts without them)
   )
   # shellcheck disable=SC2207
@@ -205,6 +206,8 @@ phase_apt() {
   ai claude-code && p+=(claude-code)
   [ "$WITH_DOCKER" = 1 ] && p+=(docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin acl)
   has_systemd && p+=(systemd-resolved)
+  # VA-API hardware decode for 4K video (VLC). Only when an Intel GPU is present.
+  grep -qs '^0x8086$' /sys/class/drm/card*/device/vendor && p+=(intel-media-va-driver-non-free)
 
   # moomoo's postinst runs update-desktop-database on this folder (as the sudo user).
   mkdir -p "$HOME/.local/share/applications"
