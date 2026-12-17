@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# At login: make sure the window-look extensions are enabled and ACTIVE; retry once, then notify.
+set -u
+EXTS="rounded-window-corners@fxgn window-padding@pvlamkhtn.github.io"
+sleep 20
+gsettings set org.gnome.shell disable-user-extensions false
+bad=""
+for e in $EXTS; do
+  st() { gnome-extensions info "$e" 2>/dev/null | awk '/State:/{print $2}'; }
+  [ "$(st)" = ACTIVE ] && continue
+  gnome-extensions enable "$e" 2>/dev/null; sleep 3
+  [ "$(st)" = ACTIVE ] || bad="$bad $e ($(st))"
+done
+[ -z "$bad" ] || notify-send -u critical "Extension not active" "$bad. Check: journalctl --user -b | grep -i extension"
+exit 0

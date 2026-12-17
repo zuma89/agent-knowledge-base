@@ -1,0 +1,11 @@
+[Unit]
+Description=Persist screen brightness and microphone mute
+After=graphical-session.target pipewire.service wireplumber.service pipewire-pulse.service
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/persist-av-state
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target

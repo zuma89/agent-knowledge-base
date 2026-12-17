@@ -438,6 +438,23 @@ gsettings --schemadir $d set org.gnome.shell.extensions.window-padding enabled f
 
 Test (26.04, GNOME Shell 50.1, headless Shell with its own settings, 1280x720 virtual monitor): the extension loaded `State: ACTIVE`. A maximized window measured **1280x688** with the gap off and **1260x668** with it on, which is 10 px on every side. With `gschemas.compiled` removed the same setup gave `State: ERROR`. `verify.sh` checks the files, the compiled schema, the enabled entry, the 10 px values and, once the shell knows the extension, `State: ACTIVE`.
 
+### Persistent brightness, mic mute and extension guard
+
+Two user services (files in `ubuntu-fresh-install-files/user-services/`, installed by Phase 4):
+
+- **`persist-av-state`** keeps screen brightness and microphone mute across logout, reboot and shutdown. Cause of the loss: at login gnome-shell fails to set the backlight (`NotYourDevice: Session is not in foreground, refusing` in the journal), and systemd-backlight and ALSA only save at a clean shutdown. The service restores both after login (retries up to 30 s until the session is foreground and PipeWire is up; brightness through logind `SetBrightness`, mute through `wpctl` and `pactl` on every non-monitor input), then saves every 2 s while the user is active. Idle dimming is never saved. State: `~/.local/state/persist-av/{brightness,mic-mute}`.
+- **`extension-guard`** runs 20 s after login. It sets `disable-user-extensions` to `false`, and if Rounded Window Corners or Window Padding is not `ACTIVE` it tries `gnome-extensions enable` once, then sends a critical notification. The extensions' `metadata.json` lists only Shell 50, so after a Shell upgrade GNOME disables them and the guard tells you; install a newer release then.
+
+Check, and debug:
+
+```bash
+systemctl --user is-active persist-av-state      # active
+systemctl --user is-enabled extension-guard      # enabled
+journalctl --user -u persist-av-state -b
+```
+
+Tested on 26.04: with the saved state set to brightness 70 and mic unmuted, starting the service restored both; the guard reported both extensions `ACTIVE`. A full reboot has not been run.
+
 ## Phase 5. Night light
 
 ```bash

@@ -673,6 +673,17 @@ EOF
     install_gnome_extension "$ext"
   done
   gnome_window_gaps
+  # Persist brightness + mic mute across logout/reboot, and re-check the look extensions at login.
+  install -d "$HOME/.local/bin" "$HOME/.config/systemd/user"
+  install -m 755 "$HERE/user-services/persist-av-state" "$HERE/user-services/extension-guard" "$HOME/.local/bin/"
+  install -m 644 "$HERE/user-services/persist-av-state.service" "$HERE/user-services/extension-guard.service" "$HOME/.config/systemd/user/"
+  if systemctl --user show-environment >/dev/null 2>&1; then
+    systemctl --user daemon-reload
+    systemctl --user enable --now persist-av-state.service
+    systemctl --user enable extension-guard.service
+  else
+    needs "persist-av-state / extension-guard services: re-run 'install.sh --only desktop' from a desktop terminal"
+  fi
   # Root side of the sudo toggle: the helper, and a boot unit that clears any leftover grant.
   sudo install -d /usr/local/libexec
   sudo install -o root -g root -m 755 "$HERE/sudo-window/sudo-window-privileged" /usr/local/libexec/sudo-window-privileged

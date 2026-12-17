@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Keep screen brightness and microphone mute across logout, reboot and shutdown.
+# Restores after login (once the session is in the foreground and PipeWire is up),
+# then saves every 2 s while the user is active (idle dimming is never saved).
+set -u
+S="${XDG_STATE_HOME:-$HOME/.local/state}/persist-av"
+BL=$(ls -d /sys/class/backlight/*/ 2>/dev/null | head -1); BL=${BL%/}
+mkdir -p "$S"
+
+idle_ms() {
+  gdbus call --session --dest org.gnome.Mutter.IdleMonitor --object-path /org/gnome/Mutter/IdleMonitor/Core \
+    --method org.gnome.Mutter.IdleMonitor.GetIdletime 2>/dev/null | grep -oE '[0-9]+' | head -1
+}
+cur_bright() { [ -n "$BL" ] && cat "$BL/brightness"; }
+cur_mute() { wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null | grep -q MUTED && echo 1 || { wpctl get-volume @DEFAULT_AUDIO_SOURCE@ >/dev/null 2>&1 && echo 0; }; }
+
+set_bright() {
+  busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto org.freedesktop.login1.Session \
+    SetBrightness ssu backlight "$(basename "$BL")" "$1" >/dev/null 2>&1
+}
+set_mute() {
+  local id
+  wpctl set-mute @DEFAULT_AUDIO_SOURCE@ "$1" 2>/dev/null
+  for id in $(pactl list short sources 2>/dev/null | awk '$2 !~ /\.monitor$/ {print $2}'); do
+    pactl set-source-mute "$id" "$1" 2>/dev/null
+  done
+}
+
+restore() {
+  local want i
+  if [ -n "$BL" ] && [ -s "$S/brightness" ]; then
+    want=$(<"$S/brightness")
+    for i in $(seq 1 30); do
+      [ "$(cur_bright)" = "$want" ] && break
+      set_bright "$want"; sleep 1
+    done
+  fi
+  if [ -s "$S/mic-mute" ]; then
+    want=$(<"$S/mic-mute")
+    for i in $(seq 1 30); do
+      [ "$(cur_mute)" = "$want" ] && break
+      set_mute "$want"; sleep 1
+    done
+  fi
+}
+
+save() {
+  local v m idle
+  idle=$(idle_ms); [ "${idle:-0}" -lt 8000 ] || return 0
+  v=$(cur_bright 2>/dev/null); m=$(cur_mute)
+  [ -n "${v:-}" ] && [ "$v" -gt 0 ] && [ "$v" != "$(cat "$S/brightness" 2>/dev/null)" ] && echo "$v" > "$S/brightness"
+  [ -n "${m:-}" ] && [ "$m" != "$(cat "$S/mic-mute" 2>/dev/null)" ] && echo "$m" > "$S/mic-mute"
+  return 0
+}
+
+trap 'save; exit 0' TERM INT
+restore
+while :; do save; sleep 2 & wait $!; done
