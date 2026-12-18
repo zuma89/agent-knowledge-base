@@ -385,7 +385,7 @@ The Cloudflare and power-menu ordering rule is: cloud before `omarchy.power`, po
 
 ### 5.3 Night light
 
-Built in: `hyprsunset`. `omarchy toggle nightlight` switches between 4000 K and 6500 K, with 6000 K as "off". The `local.nightlight` bar plugin tunes the live temperature with `hyprctl hyprsunset temperature <K>` (Warmer/Cooler ±250 K, Night 4000 K, Day 6500 K). Changes reset when hyprsunset restarts. The permanent schedule lives in `~/.config/hypr/hyprsunset.conf`.
+Built in: `hyprsunset`. `omarchy toggle nightlight` switches between 4000 K and 6500 K, with 6000 K as "off". The `local.nightlight` bar plugin tunes the live temperature with `hyprctl hyprsunset temperature <K>` (Warmer/Cooler ±250 K, Night 4000 K, Day 6500 K). Changes reset when hyprsunset restarts, but the plugin polls every 3 s, remembers the live temperature, and re-applies it (relaunching hyprsunset if needed) after a restart. A fresh hyprsunset boots in identity mode, so without this the icon stayed "on" while the screen was neutral. Plugin QML changes need `omarchy restart shell`; hot reload does not re-instantiate the widget. The permanent schedule lives in `~/.config/hypr/hyprsunset.conf`.
 
 ### 5.4 Battery charge limit (80%)
 
@@ -589,6 +589,7 @@ Left on disk on purpose: `~/.config/MongoDB Compass` (may hold saved connections
 - **`gke-gcloud-auth-plugin` must be installed** (`/usr/bin`, phase 1.2), or `kubens` fails with `gke-gcloud-auth-plugin not found` and shows no namespaces.
 - **Production needs `--dns-endpoint`.** An `i/o timeout` against `136.113.252.61` means the IP endpoint is blocked from this network, not a broken install. Re-fetch production with `--dns-endpoint` (phase 6.1 warnings).
 - **Night light icon** showed "warm" at 6000 K. The plugin threshold is now below 6000 K.
+- **Night light icon "on" but screen not warm after restarting hyprsunset.** Fixed in `local.nightlight` (re-applies the last temperature on restart or crash). To test: `hyprctl hyprsunset temperature 4000`, then `pkill -x hyprsunset; setsid uwsm-app -- hyprsunset &`, and the reported temperature returns to 4000 within about 5 s.
 - **`pinyin` setup is runtime-only.** See the caveat in phase 1.5.
 
 ### C. Files in this repo for a new machine
