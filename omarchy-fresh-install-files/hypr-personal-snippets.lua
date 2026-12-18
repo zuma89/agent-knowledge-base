@@ -9,20 +9,12 @@ hl.config({
   },
 })
 
-# ---- hyprland.lua: 1Password tiles, Fireflies starts minimized ----
+# ---- hyprland.lua: 1Password tiles ----
 -- Add any other personal Hyprland configuration below.
 -- o.window("qemu", { workspace = "5" })
 
 -- 1Password: Omarchy floats it by default; tile it instead.
 o.window("^(1[pP]assword|com\\.onepassword\\.OnePassword)$", { tag = "-floating-window", tile = true })
-
--- Fireflies starts minimized (special workspace), see autostart.lua.
-o.window({ class = "^Fireflies$" }, { workspace = "special silent" })
-
-# ---- autostart.lua: Fireflies at login ----
-
--- Fireflies at login, kept in the hidden special workspace so the window starts minimized.
-o.launch_on_start("/home/hilaryho/Applications/Fireflies.AppImage")
 
 # ---- bindings.lua: personal additions ----
 o.bind("SUPER + ALT + C", "Cloudflare manager", "/home/hilaryho/.local/bin/cloudflare-manager-gui")
@@ -48,8 +40,3 @@ local function close_browser_tab_or_window()
 end
 
 o.rebind("SUPER + W", "Close tab or window", close_browser_tab_or_window)
-
--- Fireflies dictation: hold Right Alt or Alt + Space to talk (push-to-talk).
--- Uses a copy of the helper bundled in the Fireflies AppImage; the app must be running.
-o.bind_hold("ALT + Alt_R", "Start Fireflies dictation", "/home/hilaryho/.local/bin/fireflies-talk-keys --talk-start", "Stop Fireflies dictation", "/home/hilaryho/.local/bin/fireflies-talk-keys --talk-stop", { ignore_mods = true })
-o.bind_hold("ALT + SPACE", "Start Fireflies dictation", "/home/hilaryho/.local/bin/fireflies-talk-keys --talk-start", "Stop Fireflies dictation", "/home/hilaryho/.local/bin/fireflies-talk-keys --talk-stop")
