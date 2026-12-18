@@ -219,6 +219,26 @@ yay -S --needed asus-touchpad-numpad-driver                # AUR; upstream: http
 
 Toggle the numpad by tapping the top-right corner of the touchpad. Upstream notes the driver was built around specific models (UX433, M433IA). Support for other models is unverified: if the numpad does not appear, check the upstream issues for your model before continuing. The reference machine (Lenovo) has no NumberPad, so skip this section there.
 
+On the UX3405CA the packaged driver hard-codes `device_id = "1"` (the i2c bus used for the backlight writes), but the touchpad is on i2c bus 2, so the numpad lights never switch on. Check the bus with `i2cdetect -l` or `ls /sys/bus/i2c/devices/`, then patch a copy under `/usr/local` (a package update would overwrite an edit made in `/usr/share`) and point the service at it with a drop-in:
+
+```bash
+sudo mkdir -p /usr/local/share/asus_touchpad_numpad-driver
+sudo cp -r /usr/share/asus_touchpad_numpad-driver/. /usr/local/share/asus_touchpad_numpad-driver/
+sudo sed -i 's/^device_id = "1"/device_id = "2"/' /usr/local/share/asus_touchpad_numpad-driver/asus_touchpad.py
+grep -n 'device_id =' /usr/local/share/asus_touchpad_numpad-driver/asus_touchpad.py     # check: "2"
+sudo mkdir -p /etc/systemd/system/asus_touchpad_numpad.service.d
+sudo tee /etc/systemd/system/asus_touchpad_numpad.service.d/override.conf <<'EOF2'
+[Service]
+ExecStart=
+ExecStart=/usr/local/share/asus_touchpad_numpad-driver/asus_touchpad.py ux3405ca 6
+EOF2
+sudo systemctl daemon-reload
+sudo systemctl restart asus_touchpad_numpad.service
+systemctl is-active asus_touchpad_numpad.service                                         # check: active
+```
+
+The `ExecStart=` arguments (`ux3405ca 6`) are copied from the packaged unit. Confirm with `systemctl cat asus_touchpad_numpad.service`. Re-apply the patch after a driver package update, because the `/usr/local` copy does not follow upstream changes.
+
 ### 1.9 moomoo desktop app: readable font size
 
 The stock launcher leaves moomoo's text small on a 2880x1800 panel at Hyprland scale 1.6. Apply both steps. The first is a launcher entry with a Chromium scale flag for the embedded web panels. The second is moomoo's own font-scale setting (150%), which sizes the Qt widgets.
