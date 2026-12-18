@@ -219,6 +219,30 @@ yay -S --needed asus-touchpad-numpad-driver                # AUR; upstream: http
 
 Toggle the numpad by tapping the top-right corner of the touchpad. Upstream notes the driver was built around specific models (UX433, M433IA). Support for other models is unverified: if the numpad does not appear, check the upstream issues for your model before continuing. The reference machine (Lenovo) has no NumberPad, so skip this section there.
 
+### 1.9 moomoo desktop app: readable font size
+
+The stock launcher leaves moomoo's text small on a 2880x1800 panel at Hyprland scale 1.6. Apply both steps. The first is a launcher entry with a Chromium scale flag for the embedded web panels. The second is moomoo's own font-scale setting (150%), which sizes the Qt widgets.
+
+Step 1 (launcher entry, any time):
+
+```bash
+mkdir -p ~/.local/share/applications
+sed 's|^Exec=/opt/moomoo/Launch|Exec=/opt/moomoo/Launch --force-device-scale-factor=1.6|' /usr/share/applications/moomoo.desktop > ~/.local/share/applications/moomoo.desktop
+update-desktop-database ~/.local/share/applications
+```
+
+Step 2 (font scale, **close moomoo first**; the app can overwrite the value while it runs):
+
+```bash
+DB="$HOME/Library/Containers/moomoo/2.0/Data/Library/Application Support/Common/AppLocalConfig.db"
+cp "$DB" "$DB.bak-fontratio"
+sqlite3 "$DB" "UPDATE localConfigTb SET configcontent = CAST('2' AS BLOB) WHERE hex(configid)='465442617365427573696E657373417070466F6E74526174696F';"
+```
+
+The stored value `2` is 150%. The other values, decoded from the binary, are `0` = 100% (default), `1` = 120% and `3` = 200%. If the update changes nothing, the row is missing on this machine. Open moomoo's Settings, pick the font-scale option, then retry. Larger sizes may be unavailable on a given screen, and the app clamps the value if so.
+
+Check: open moomoo from the app menu. If the web panels look oversized, remove the flag from the launcher entry. Verification after a restart is still pending on the reference machine.
+
 ---
 
 ## Phase 2. Shell setup (`~/.bashrc`)
