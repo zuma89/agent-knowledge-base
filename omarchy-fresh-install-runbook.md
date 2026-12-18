@@ -189,6 +189,36 @@ npm -v                                    # 11.21.3 or later
 
 Check the latest release tag before pinning: `git ls-remote --tags --refs https://github.com/nvm-sh/nvm.git | tail -3`. The GitHub API returned 403 on the reference machine, so use `ls-remote`. `/usr/bin/node` from pacman stays on disk; nvm's `node` wins once `~/.bashrc` is loaded. Open a new terminal to confirm `which node` points under `~/.config/nvm`.
 
+### 1.7 Epson L3250 printer driver
+
+The L3250 is handled by the ESCPR driver (`epson-inkjet-printer-escpr`), not `epson-inkjet-printer-escpr2`. Install from the AUR, with CUPS for printing:
+
+```bash
+sudo pacman -S --needed cups cups-filters avahi nss-mdns   # extra; printing and network discovery
+sudo systemctl enable --now cups avahi-daemon
+yay -S --needed epson-inkjet-printer-escpr                 # AUR, ESCPR driver for L3250
+pacman -Q epson-inkjet-printer-escpr                       # check: 1.8.6-1 or later
+```
+
+Add the printer (you): open `http://localhost:631`, Administration, Add Printer, pick the L3250 on the network, and choose the Epson L3250 driver. Or use the GUI in system settings. Print a test page to confirm.
+
+### 1.8 Touchpad numpad (ASUS NumberPad)
+
+Only for an ASUS laptop whose touchpad has a NumberPad. Check the touchpad name and model first, then decide:
+
+```bash
+grep -i -A4 touchpad /proc/bus/input/devices | grep Name=   # ASUS touchpads show "ASUF...", e.g. ASUF1415
+cat /sys/class/dmi/id/product_name                          # model, e.g. UX3405CA
+```
+
+If the laptop has a NumberPad, install the ASUS numpad driver from the AUR:
+
+```bash
+yay -S --needed asus-touchpad-numpad-driver                # AUR; upstream: https://github.com/asus-linux-drivers/asus-touchpad-numpad-driver
+```
+
+Toggle the numpad by tapping the top-right corner of the touchpad. Upstream notes the driver was built around specific models (UX433, M433IA). Support for other models is unverified: if the numpad does not appear, check the upstream issues for your model before continuing. The reference machine (Lenovo) has no NumberPad, so skip this section there.
+
 ---
 
 ## Phase 2. Shell setup (`~/.bashrc`)
@@ -480,6 +510,8 @@ The key must be registered on the GitHub account that is a member of `firefliesa
 # packages
 pacman -Q 1password 1password-cli wechat-bin kubectl kubectx mongodb-compass-bin steam wgcf wireguard-tools cloudflare-warp-bin moomoo elasticvue-bin mongosh-bin 2>&1
 pacman -Q google-cloud-cli gke-gcloud-auth-plugin
+pacman -Q epson-inkjet-printer-escpr                # 1.8.6-1 or later
+lpstat -p                                           # L3250 listed (after phase 1.7 step)
 command -v gcloud gke-gcloud-auth-plugin kubectl kubens op cqlsh tofu terragrunt vault mongosh psql redis-cli rustc cargo caligula
 cqlsh --version
 mongosh --version                               # 2.14.3 or later
