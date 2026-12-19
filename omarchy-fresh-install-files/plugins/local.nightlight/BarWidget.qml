@@ -23,6 +23,11 @@ Panel {
   readonly property int maxTemp: 6500
 
   property int temperature: 6500
+  // Last live temperature; re-applied if hyprsunset restarts, because a fresh
+  // hyprsunset boots in identity mode and drops the warmth.
+  property int wanted: 0
+  property string lastPid: ""
+  property bool reapply: false
   property string message: ""
   property bool cursorActive: false
   property int cursorIndex: 0
@@ -40,14 +45,19 @@ Panel {
     if (!readProc.running && !applyProc.running) readProc.running = true
   }
 
-  function apply(value) {
+  function apply(value, quiet) {
     if (busy) return
     var target = Math.max(minTemp, Math.min(maxTemp, value))
-    message = "Setting " + target + " K…"
+    if (!quiet) message = "Setting " + target + " K…"
+    wanted = target
     applyProc.command = [
       "sh", "-c",
       "pgrep -x hyprsunset >/dev/null || { setsid uwsm-app -- hyprsunset >/dev/null 2>&1 & sleep 1; }; " +
-      "hyprctl hyprsunset temperature " + target
+      // A just-booted hyprsunset applies its identity profile late; wait it out.
+      (quiet ? "sleep 1; " : "") +
+      "hyprctl hyprsunset temperature " + target +
+      // 6000 K and above is identity (off): reset the matrix too, like omarchy-toggle-nightlight
+      (target >= 6000 ? " && hyprctl hyprsunset identity" : "")
     ]
     applyProc.targetTemp = target
     pending = target
@@ -69,15 +79,31 @@ Panel {
 
   Process {
     id: readProc
-    command: ["hyprctl", "hyprsunset", "temperature"]
+    command: ["sh", "-c", "echo \"$(pgrep -nx hyprsunset) $(hyprctl hyprsunset temperature 2>/dev/null)\""]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
-        var match = String(text || "").match(/\d+/)
-        if (match) {
-          root.temperature = parseInt(match[0], 10)
-          if (!applyProc.running) root.pending = root.temperature
+        var m = String(text || "").trim().match(/^(\d*)\s*(\d+)?/)
+        var pid = m ? m[1] : ""
+        var temp = (m && m[2]) ? parseInt(m[2], 10) : 0
+        var restarted = root.lastPid !== "" && pid !== "" && pid !== root.lastPid
+        root.lastPid = pid
+        if (!temp) {
+          // hyprsunset is not running: the screen is neutral. Relaunch it and
+          // restore the warmth if it was on, otherwise show "off" honestly.
+          if (root.wanted > 0 && root.wanted < 6000 && !applyProc.running) root.apply(root.wanted, true)
+          else if (!applyProc.running) { root.temperature = 6500; root.pending = 6500 }
+          return
         }
+        // hyprsunset restarted: it boots in identity mode, so put the warmth back.
+        if (restarted && root.wanted > 0 && root.wanted < 6000 && !applyProc.running) {
+          root.apply(root.wanted, true)
+          return
+        }
+        // Otherwise follow whatever is live (this widget, CLI toggle, keybind).
+        root.wanted = temp
+        root.temperature = temp
+        if (!applyProc.running) root.pending = temp
       }
     }
   }
@@ -100,7 +126,7 @@ Panel {
   }
 
   Timer {
-    interval: 10000
+    interval: 3000
     running: true
     repeat: true
     triggeredOnStart: true
