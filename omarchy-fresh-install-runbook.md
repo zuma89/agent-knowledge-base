@@ -8,7 +8,7 @@
 
 - Work through the phases in order. Each phase is a block you can paste and run.
 - **Phases 1 to 5 run unattended.** They need `sudo` but no browser login. Passwordless sudo was available during the original install session; without it, expect password prompts.
-- **Phase 6 is the only phase that needs you** (browser logins and app sign-ins). It is grouped at the end so the rest does not stall waiting for you.
+- **Phases 0.2 and 6 need you** (GitHub login, then browser logins and app sign-ins). Both are grouped so the rest does not stall waiting for you.
 - Phase 7 verifies the result. Reference sections after it hold the removed-items list, gotchas, file index and history.
 - Steps marked **(you)** need a browser login, a password prompt, or your decision.
 
@@ -26,7 +26,7 @@
 
 | Phase | What | Who |
 |---|---|---|
-| 0 | Prepare: update the system, clone this repo | script |
+| 0 | Prepare: update the system, install `gh`, log in GitHub over HTTPS, clone this repo | script + **you** (GitHub login) |
 | 1 | Install packages and tools | script |
 | 2 | Shell setup (`~/.bashrc`) | script |
 | 3 | Cloudflare WARP: everything except the Fireflies login | script |
@@ -44,13 +44,55 @@
 omarchy update
 ```
 
-Clone this repo to the path the later steps expect. Use whichever auth works on the new machine (the remote is `git@github-zuma:zuma89/agent-knowledge-base.git`, which needs the matching `~/.ssh/config` host alias).
+### 0.1 GitHub CLI
+
+```bash
+sudo pacman -S --needed github-cli       # gh, GitHub CLI (extra)
+gh --version | head -1
+```
+
+### 0.2 GitHub login over HTTPS **(you)**
+
+Log in before cloning. Use HTTPS for all repos, work and personal. `gh auth setup-git` makes git use the `gh` token for github.com.
+
+| Account | Use | Can clone `firefliesai` |
+|---|---|---|
+| `jhho89` | work (`firefliesai` org) | yes |
+| `zuma89` | personal | no |
+
+```bash
+gh auth login --hostname github.com --git-protocol https   # pick jhho89, authenticate in browser
+gh auth login --hostname github.com --git-protocol https   # pick zuma89, authenticate in browser
+gh auth setup-git
+gh auth status                                            # both accounts: Git operations protocol: https
+```
+
+If a login asks to re-authenticate an existing account, say yes. Switch the active account with `gh auth switch -u <account>`. `gh repo clone firefliesai/<repo>` needs `jhho89` active.
+
+Gotchas:
+
+- `gh config set git_protocol https` changes only the global default. Accounts already logged in keep their own protocol, so re-run `gh auth login --git-protocol https` for each one.
+- Do not clone over SSH with `gh`. The default key may log in as the wrong account and fail with `ERROR: Repository not found`.
+
+### 0.3 Clone this repo
+
+```bash
+gh auth switch -u zuma89
+mkdir -p ~/Documents/Github && cd ~/Documents/Github
+gh repo clone zuma89/agent-knowledge-base
+export KB=~/Documents/Github/agent-knowledge-base
+```
+
+No login yet, or `gh` fails? The repo is public, so download it with `curl` (no git or account needed):
 
 ```bash
 mkdir -p ~/Documents/Github && cd ~/Documents/Github
-git clone git@github-zuma:zuma89/agent-knowledge-base.git
+curl -fsSL https://github.com/zuma89/agent-knowledge-base/archive/refs/heads/main.tar.gz | tar -xz
+mv agent-knowledge-base-main agent-knowledge-base     # fails if the directory already exists
 export KB=~/Documents/Github/agent-knowledge-base
 ```
+
+The archive has no `.git` folder, so `git pull` and `git push` do not work in it. To commit later, replace it with the `gh repo clone` version above.
 
 Phases 3 and 5 use `$KB`. If you open a new shell between phases, set it again.
 
@@ -515,7 +557,9 @@ To bring Personal up by hand later: `sudo systemctl start wg-quick@wgcf-personal
 | WeChat | log in (`wechat.desktop`) |
 | moomoo | log in (`/opt/moomoo/Launch`, `moomoo.desktop`). Desktop client, not OpenD. |
 
-### 6.4 GitHub SSH
+### 6.4 GitHub SSH (optional)
+
+Not needed for `gh` or HTTPS git (phase 0.2). Keep it for SSH host aliases such as `github-work` and `github-zuma`.
 
 Load the SSH key into an agent in the same terminal you run `git` over SSH from. The agent lives only in that terminal, and a shell without it fails with `Permission denied (publickey)`. Enter the key passphrase when `ssh-add` asks; run it in a real terminal, not through a tool that has no TTY.
 
@@ -551,6 +595,10 @@ vault version                                   # Vault v2.1.1 or later
 busctl --user call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 InputMethodGroupInfo s Default   # includes "keyboard-us" and "pinyin"
 omarchy-input-method cycle && fcitx5-remote -n  # pinyin
 omarchy-input-method cycle back                 # back to keyboard-us
+
+# github
+gh auth status                                  # jhho89 and zuma89 both: Git operations protocol: https
+gh repo view firefliesai/admin-dashboard --json nameWithOwner --jq .nameWithOwner   # firefliesai/admin-dashboard, with jhho89 active
 
 # kube
 kubectl config get-contexts
@@ -614,6 +662,7 @@ Left on disk on purpose: `~/.config/MongoDB Compass` (may hold saved connections
 - **Production needs `--dns-endpoint`.** An `i/o timeout` against `136.113.252.61` means the IP endpoint is blocked from this network, not a broken install. Re-fetch production with `--dns-endpoint` (phase 6.1 warnings).
 - **Night light icon** showed "warm" at 6000 K. The plugin threshold is now below 6000 K.
 - **`pinyin` setup is runtime-only.** See the caveat in phase 1.5.
+- **`gh repo clone` over SSH** uses the default key, which may log in as the wrong account and fail with `Repository not found`. Phase 0.2 sets HTTPS.
 
 ### C. Files in this repo for a new machine
 
