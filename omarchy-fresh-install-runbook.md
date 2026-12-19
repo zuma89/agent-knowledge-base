@@ -285,24 +285,6 @@ The stored value `2` is 150%. The other values, decoded from the binary, are `0`
 
 Check: open moomoo from the app menu. If the web panels look oversized, remove the flag from the launcher entry. Verification after a restart is still pending on the reference machine.
 
-### 1.10 Quick Share for Omarchy (Android phone transfers)
-
-Sends files between this PC and an Android or Samsung phone through the phone's own **Share → Quick Share**. The phone needs no app. Plugin: [Emanuel4100/omarchy-quickshare](https://github.com/Emanuel4100/omarchy-quickshare). It installs the receiver [quickshare-direct](https://github.com/papshmeare/quickshare-direct) (checksum-verified release package) and adds a bar icon and the `quickshare` command.
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/Emanuel4100/omarchy-quickshare/main/install.sh | bash
-```
-
-Non-interactive (no prompts for Wi-Fi region or fast mode): `QS_YES=1` before `bash`. The installer asks for sudo (pacman, ufw, Wi-Fi region). It is safe to run again.
-
-What it sets up: `quickshare-direct` (pacman), ufw rule TCP 46257–46258 (if ufw is on), receiver service `quickshare-direct.service` (enabled), Accept/Decline routed through an Omarchy menu, `~/.local/bin/quickshare`, Nautilus right-click → Scripts → Send to phone, the bar icon, and headphone bitrate guard for large transfers.
-
-Fast Wi-Fi transfers stay **off** by default (Bluetooth, a few KB/s). Turn on with `quickshare fast on` (asks for sudo) when needed.
-
-Check: `quickshare doctor` (every ✗ lists the fix). Expected: `Receiving`, `Bluetooth on`, `Bar icon on`. On the phone: Share → Quick Share → pick the PC name, then Accept on the PC. Received files land in `~/Downloads`.
-
-Uninstall: `~/.config/omarchy/plugins/emanuel.quickshare/install.sh --uninstall`.
-
 ---
 
 ## Phase 2. Shell setup (`~/.bashrc`)
@@ -598,8 +580,6 @@ pacman -Q 1password 1password-cli wechat-bin kubectl kubectx mongodb-compass-bin
 pacman -Q google-cloud-cli gke-gcloud-auth-plugin
 pacman -Q epson-inkjet-printer-escpr                # 1.8.6-1 or later
 lpstat -p                                           # L3250 listed (after phase 1.7 step)
-pacman -Q quickshare-direct                         # 0.1.5-1 or later
-quickshare doctor                                   # Quick Share: all ✓ except optional fast Wi-Fi (phase 1.10)
 command -v gcloud gke-gcloud-auth-plugin kubectl kubens op cqlsh tofu terragrunt vault mongosh psql redis-cli rustc cargo caligula
 cqlsh --version
 mongosh --version                               # 2.14.3 or later
