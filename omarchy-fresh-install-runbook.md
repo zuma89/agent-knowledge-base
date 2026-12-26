@@ -133,12 +133,6 @@ yay -S --needed openmausbot-bin                         # OpenMausBot, prebuilt 
 
 Elasticvue installs `/usr/bin/elasticvue` and `elasticvue.desktop`, so it appears in the app launcher. It has no dependencies and needs no login. Add each Elasticsearch cluster inside the app.
 
-Steam goes through Omarchy, not pacman. It installs the 32-bit GPU drivers that match the machine first, then `steam`. Steam starts at the end; sign in on first run (phase 6).
-
-```bash
-omarchy install gaming steam
-```
-
 Vault notes: the package creates a `vault` system user and group (UID/GID 960) and a `vault` daemon unit. The unit is not enabled and no server was configured. Point the CLI at a server with `VAULT_ADDR` (for example in `~/.bashrc`) before any command.
 
 Terragrunt uses `tofu` on `PATH` by default (`--tf-path` default, `$TG_TF_PATH` override), so no `terraform` binary is needed.
@@ -553,7 +547,6 @@ To bring Personal up by hand later: `sudo systemctl start wg-quick@wgcf-personal
 |---|---|
 | 1Password CLI | `op signin` |
 | 1Password | sign in in the app (tiled by the rule in 4.3) |
-| Steam | sign in on first start |
 | WeChat | log in (`wechat.desktop`) |
 | moomoo | log in (`/opt/moomoo/Launch`, `moomoo.desktop`). Desktop client, not OpenD. |
 
@@ -576,7 +569,7 @@ The key must be registered on the GitHub account that is a member of `firefliesa
 
 ```bash
 # packages
-pacman -Q 1password 1password-cli wechat-bin kubectl kubectx mongodb-compass-bin steam wgcf wireguard-tools cloudflare-warp-bin moomoo elasticvue-bin mongosh-bin 2>&1
+pacman -Q 1password 1password-cli wechat-bin kubectl kubectx mongodb-compass-bin wgcf wireguard-tools cloudflare-warp-bin moomoo elasticvue-bin mongosh-bin 2>&1
 pacman -Q google-cloud-cli gke-gcloud-auth-plugin
 pacman -Q epson-inkjet-printer-escpr                # 1.8.6-1 or later
 lpstat -p                                           # L3250 listed (after phase 1.7 step)
